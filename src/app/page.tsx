@@ -1,8 +1,11 @@
 'use client';
 
-import { useState } from 'react';
+import { useState, useSyncExternalStore } from 'react';
 import { Calculator, CheckCircle2, Layers, ShieldCheck } from 'lucide-react';
-import { type WorkloadLineInput } from '@/lib/schemas';
+import {
+  WorkloadIntakeResponseSchema,
+  type WorkloadLineInput,
+} from '@/lib/schemas';
 import { WorkloadIntake } from '@/components/WorkloadIntake';
 import { OptimizationDashboard } from '@/components/OptimizationDashboard';
 import { Badge } from '@/components/ui/badge';
@@ -36,9 +39,67 @@ const INITIAL_WORKLOADS: WorkloadLineInput[] = [
   },
 ];
 
+const WORKLOAD_STORAGE_KEY = 'tokonomic-workloads-v1';
+
+function readStoredWorkloads(): {
+  workloads: WorkloadLineInput[];
+  message: string | null;
+} {
+  if (typeof window === 'undefined') {
+    return { workloads: INITIAL_WORKLOADS, message: null };
+  }
+
+  try {
+    const saved = window.localStorage.getItem(WORKLOAD_STORAGE_KEY);
+    if (!saved) return { workloads: INITIAL_WORKLOADS, message: null };
+
+    const parsed = WorkloadIntakeResponseSchema.safeParse(JSON.parse(saved));
+    if (parsed.success) {
+      return { workloads: parsed.data.lines, message: null };
+    }
+
+    return {
+      workloads: INITIAL_WORKLOADS,
+      message: 'Saved workload data was invalid. Starting with the sample workloads.',
+    };
+  } catch {
+    return {
+      workloads: INITIAL_WORKLOADS,
+      message: 'Saved workloads could not be restored from this browser.',
+    };
+  }
+}
+
+const subscribeToHydration = () => () => {};
+const getClientSnapshot = () => true;
+const getServerSnapshot = () => false;
+
 export default function HomePage() {
-  const [workloads, setWorkloads] =
-    useState<WorkloadLineInput[]>(INITIAL_WORKLOADS);
+  const [initialStorage] = useState(readStoredWorkloads);
+  const [workloads, setWorkloads] = useState(initialStorage.workloads);
+  const [storageMessage, setStorageMessage] = useState(
+    initialStorage.message
+  );
+  const storageHydrated = useSyncExternalStore(
+    subscribeToHydration,
+    getClientSnapshot,
+    getServerSnapshot
+  );
+
+  function updateWorkloads(nextWorkloads: WorkloadLineInput[]) {
+    setWorkloads(nextWorkloads);
+    try {
+      window.localStorage.setItem(
+        WORKLOAD_STORAGE_KEY,
+        JSON.stringify({ lines: nextWorkloads })
+      );
+      setStorageMessage(null);
+    } catch {
+      setStorageMessage(
+        'Browser storage is unavailable. Workload changes may not survive a reload.'
+      );
+    }
+  }
 
   return (
     <div className="min-h-screen bg-background text-foreground">
@@ -84,14 +145,28 @@ export default function HomePage() {
 
       {/* MAIN CALCULATOR WORKSPACE */}
       <main className="mx-auto max-w-7xl px-4 py-8 sm:px-6">
-        <div className="grid grid-cols-1 gap-8 lg:grid-cols-12 lg:items-start">
-          <div className="lg:col-span-5">
-            <WorkloadIntake workloads={workloads} onChange={setWorkloads} />
+        {storageMessage && (
+          <p
+            role="status"
+            className="mb-4 rounded-md border border-amber-500/40 bg-amber-500/10 p-3 text-sm text-amber-800 dark:text-amber-300"
+          >
+            {storageMessage}
+          </p>
+        )}
+        {storageHydrated ? (
+          <div className="grid grid-cols-1 gap-8 lg:grid-cols-12 lg:items-start">
+            <div className="lg:col-span-5">
+              <WorkloadIntake workloads={workloads} onChange={updateWorkloads} />
+            </div>
+            <div className="lg:col-span-7">
+              <OptimizationDashboard workloads={workloads} />
+            </div>
           </div>
-          <div className="lg:col-span-7">
-            <OptimizationDashboard workloads={workloads} />
-          </div>
-        </div>
+        ) : (
+          <p role="status" className="py-12 text-center text-sm text-muted-foreground">
+            Restoring saved workloads...
+          </p>
+        )}
 
         {/* METHODOLOGY TRUST FOOTER */}
         <section className="mt-12 grid grid-cols-1 gap-4 rounded-xl border border-border bg-muted/30 p-6 sm:grid-cols-3">

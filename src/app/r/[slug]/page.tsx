@@ -1,4 +1,5 @@
 import Link from 'next/link';
+import type { Metadata } from 'next';
 import { notFound } from 'next/navigation';
 import { Suspense } from 'react';
 import { ArrowLeft, CheckCircle2, FileCode2, Lock } from 'lucide-react';
@@ -16,6 +17,39 @@ function formatUsd(amount: number): string {
     currency: 'USD',
     maximumFractionDigits: amount >= 100 ? 0 : 2,
   }).format(amount);
+}
+
+export async function generateMetadata({
+  params,
+}: {
+  params: Promise<{ slug: string }>;
+}): Promise<Metadata> {
+  const { slug } = await params;
+  const report = await prisma.orm.public.AuditReport
+    .where({ slug })
+    .select('monthlySavings', 'annualSavings')
+    .first();
+
+  if (!report) notFound();
+
+  const title = `Toknomic audit: ${formatUsd(report.monthlySavings)}/mo in projected savings`;
+  const description = `This shared LLM cost audit estimates ${formatUsd(report.monthlySavings)} in monthly savings and ${formatUsd(report.annualSavings)} annually.`;
+
+  return {
+    title,
+    description,
+    openGraph: {
+      title,
+      description,
+      type: 'website',
+    },
+    twitter: {
+      card: 'summary_large_image',
+      title,
+      description,
+      images: [`/r/${encodeURIComponent(slug)}/opengraph-image`],
+    },
+  };
 }
 
 export default function SharedReportPage({
