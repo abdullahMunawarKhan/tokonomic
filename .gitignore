@@ -13,6 +13,12 @@
 # testing
 /coverage
 
+#ignoring docs 
+*.pdf
+prisma-8.md
+submission_progress_tracker.md
+toknomic_master_product_architecture_blueprint.md
+
 # next.js
 /.next/
 /out/
