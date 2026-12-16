@@ -1,0 +1,42 @@
+generator client {
+  provider = "prisma-client"
+  output   = "../src/generated/prisma"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+model AuditReport {
+  id                     String   @id @default(cuid())
+  slug                   String   @unique
+  createdAt              DateTime @default(now())
+  updatedAt              DateTime @updatedAt
+
+  // Private Lead Capture Fields (stripped on public queries)
+  email                  String?
+  companyName            String?
+  role                   String?
+  monthlySpendBand       String?
+  highSavingsCallBooked  Boolean  @default(false)
+  priceDropAlertEnabled  Boolean  @default(false)
+
+  // Public Financial Summary
+  currentMonthlySpend    Float
+  optimizedMonthlySpend  Float
+  monthlySavings         Float
+  annualSavings          Float
+
+  // Non-overlapping Lever Breakdown
+  downgradeSavings       Float
+  cachingSavings         Float
+  batchSavings           Float
+  routingSavings         Float
+  meterlineDiscount      Float
+
+  workloadLines          Json
+  recommendations        Json
+
+  @@index([slug])
+  @@index([email])
+}
