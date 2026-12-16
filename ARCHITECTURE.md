@@ -12,22 +12,27 @@
   Natural-language parser path                         Manual-form path
   POST /api/parse-workload                              Structured builder UI
              │                                          (in WorkloadIntake)
-             ├─ Upstash Redis, when configured                    │
-             │    ├─ Per-IP sliding window: 10 / 10 minutes       │
-             │    └─ Estimated global parser cap: $4.50/day       │
-             │       ($0.002/parse; non-atomic counter)           │
-             ├─ Gemini API: gemini-2.5-flash                       │
+             ├─ Upstash Redis                                      │
+             │    ├─ Per-IP sliding window: 10 / 10 minutes        │
+             │    └─ Atomic global reservation: 900 / 24 hours    │
+             │       ($0.005 estimated per request; $4.50/day)    │
+             ├─ Gemini 2.5 Flash: 15s timeout, 800-token output   │
              ├─ Zod input/output validation                       │
              └─ Parser errors switch to manual entry              │
              │                                                     │
              └───────────────┐                 ┌───────────────────┘
                              └───────┬─────────┘
                                     ▼
-                    WorkloadIntake state → OptimizationDashboard
+                    WorkloadIntake state ↔ localStorage (Zod validated)
+                                    │
+                                    ▼
+                         OptimizationDashboard
                                     │
                     Deterministic cost engine calculates live
                                     │
                     Save action → POST /api/reports
+                                    ├─ Upstash: 10 requests / IP / 10 min
+                                    │
                                     │
                         Zod validate + calculate again
                                     │
@@ -46,11 +51,16 @@
                                     ▼
              /r/[slug] page queries the report and validates
              saved workload JSON; PATCH unlocks the lead plan
+             (Upstash: 10 requests per IP per 10 minutes)
 ```
 
-The home page now wires natural-language and manual intake to a live client-side cost dashboard. Saving posts validated workloads to `/api/reports`; success navigates to `/r/[slug]`. The share page retrieves only the fields it needs, validates stored workload JSON, and offers a lead-unlock form backed by `PATCH /api/reports/[slug]`. The email is used server-side only to decide whether to show the gated plan; it is not rendered. Current UI defaults and selector values use canonical task types, quality requirements, and catalog model IDs. Live database connectivity, persistence, and email delivery still require environment configuration and runtime verification.
+The home page now wires natural-language and manual intake to a live client-side cost dashboard. Workload lines are restored from and saved to browser `localStorage` after validation with `WorkloadIntakeResponseSchema`; if storage is unavailable, the page reports that changes may not survive reload. Each line shows up to three eligible model options with estimated price, quality label, and trade-off. The dashboard renders all five sequential savings levers in a bar chart with exact USD totals. Saving posts validated workloads to `/api/reports`; success navigates to `/r/[slug]`. The share page retrieves only the fields it needs, validates stored workload JSON, and offers a lead-unlock form backed by `PATCH /api/reports/[slug]`. Both report creation and lead unlock are limited to 10 requests per IP per 10 minutes. Email and company name are not rendered in the public report or included in its share metadata/image. The email is used server-side only to decide whether to show the gated plan. Public report metadata and its dynamic Open Graph/Twitter image contain savings figures only. Current UI defaults and selector values use canonical task types, quality requirements, and catalog model IDs. Live database connectivity, persistence, and email delivery still require environment configuration and runtime verification.
 
-When both Upstash REST variables are present, the parser limiter uses a Redis sliding window of 10 requests per IP per 10 minutes. It also estimates parser spend at $0.002 per request against a $4.50/day budget. The counter is incremented before the Gemini request and the read/check/increment sequence is not atomic; it is a protective estimate, not exact provider billing or a strict race-proof cap. If either Redis variable is absent, rate tracking falls back to process-local memory and is not shared across instances.
+The dashboard offers a Meterline review form when estimated monthly savings exceed $1,000, unless all lines already use their recommended models. For savings below $50 or already-optimal workloads, it instead offers a work-email form that saves `priceDropAlertEnabled` with the audit. That field currently records a preference only: automated provider-price monitoring and alert delivery are not implemented.
+
+The catalog currently has flagship, mid, and small models for each of its six provider IDs. `src/lib/__tests__/models.test.ts` protects this coverage requirement.
+
+When both Upstash REST variables are present, the parser uses a Redis sliding window of 10 requests per IP per 10 minutes and atomically reserves from a global fixed window of 900 requests per 24 hours. Each reservation budgets up to $0.005, for a $4.50/day estimated request budget, below the assignment's $5/day ceiling. Gemini output is capped at 800 tokens and the HTTP request is limited to 15 seconds. The counter is reserved before the provider call and is not refunded after failures, keeping the estimate conservative. Provider billing can vary, so this is an application-level estimated cap rather than a guarantee against price changes or provider-side billing differences. In local development, limits fall back to process memory. Production fails closed if shared Redis credentials or limiter service are unavailable, while the manual workload-entry path remains available.
 
 ## Five sequential, non-overlapping cost levers
 

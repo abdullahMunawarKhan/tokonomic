@@ -34,13 +34,13 @@ These records distinguish current implementation from intended product behavior.
 
 ## ADR 4 — Upstash sliding-window limits and an estimated daily parser budget
 
-**Status:** Implemented with a local fallback and known concurrency limitations.
+**Status:** Implemented with shared Redis limits in production and a local development fallback.
 
-**Decision:** When both Upstash REST credentials are set, limit parsing to 10 requests per IP per 10-minute sliding window and track an estimated daily spend cap of $4.50, using $0.002 as estimated cost per parse. When the credentials are absent, use in-memory tracking for local development.
+**Decision:** With Upstash configured, limit parsing to 10 requests per IP per 10-minute sliding window and atomically reserve from a global 900-request / 24-hour fixed window. Each reservation budgets $0.005, for a $4.50 estimated daily cap below the assignment's $5 ceiling. Also limit report creation and lead unlock to 10 requests per IP per 10 minutes. Local development uses process memory; production fails closed when shared Redis is missing or unavailable.
 
-**Reasoning:** A public LLM-backed parsing endpoint can incur provider costs and be abused. Rate limiting and a daily estimated budget reduce exposure without requiring the parser provider to be called before request admission.
+**Reasoning:** Public parser and lead endpoints can incur provider cost, database load, email volume, and abusive submissions. Redis-backed rate limits protect those routes across serverless instances. The atomic daily reservation prevents concurrent parser requests from overshooting the configured application-level budget.
 
-**Consequences and caveats:** The parser route runs the limiter before validating the request body and increments estimated spend before the Gemini call. The Redis read/check/increment sequence is not atomic, so concurrent requests can exceed the nominal daily threshold; the estimate may also differ from actual provider billing. The local memory fallback is process-local and unsuitable as a shared production limit. These settings are 10/10 minutes, not the blueprint's earlier 5/hour proposal.
+**Consequences and caveats:** The IP limit runs before body parsing; the daily budget reservation happens after schema validation and before the Gemini call, and is not refunded for failed requests. The parser request is capped at 800 output tokens and a 15-second HTTP timeout. The $0.005 reservation is conservative application accounting, not an exact provider-billing guarantee; prices and billing behavior can change. In-memory limits are process-local and are intended only for development. Unit tests cover the local thresholds and production fail-closed behavior; they do not contact Upstash.
 
 ## ADR 5 — Prisma 8 contract, runtime URL, and direct CLI URL
 

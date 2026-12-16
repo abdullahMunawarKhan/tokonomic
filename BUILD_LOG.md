@@ -16,22 +16,25 @@
 
 - The home page, workload intake, optimization dashboard, and public report page are now present.
 - The parser calls `gemini-2.5-flash`; its workload output is checked against Zod schemas and canonical model IDs.
-- The Redis-backed limiter is 10 requests per IP per 10 minutes, with a $4.50/day estimated parser-spend cap; the local fallback is in-memory. These values differ from earlier blueprint proposals.
+- The parser limiter uses a 10-request per-IP / 10-minute sliding window and an atomic 900-request / 24-hour global reservation budget at $0.005 per request ($4.50 estimated daily, below the $5 assignment ceiling). The Gemini request has an 800-token output limit and 15-second timeout. Production fails closed without shared Redis; local development uses in-memory limits.
 - The catalog and cost-engine assumptions are documented in `PRICING_SOURCES.md`, `MODEL_TIERS.md`, and `ARCHITECTURE.md`.
 
 ## Day 2 — Backend API routes and rate limiting — Implemented; deployment verification pending
 
 - Added `POST /api/parse-workload` with request and generated-output Zod validation, Gemini parsing, timeout/error responses, and manual-entry fallback.
 - Added `POST /api/reports` with request validation, deterministic cost calculation, `AuditReport` persistence, and optional Resend email.
-- Added Upstash-backed per-IP rate limiting and estimated daily spend tracking, with an in-memory local fallback.
-- Still to verify: live Gemini/Redis/database credentials, report writes and email delivery. The Redis budget check and increment are not atomic.
+- Added Upstash-backed per-IP parser and report/lead limits, plus an atomic global parser request budget. Local development uses an in-memory fallback; production fails closed when Redis is missing or unavailable.
+- Bounded Gemini requests with an 800-token output limit, a 15-second HTTP timeout, and an abort signal. Parser validation and budget exhaustion continue to direct users to manual entry.
+- Still to verify: live Gemini/Redis/database credentials, report writes, email delivery, and provider billing against the conservative request-cost estimate.
 
 ## Day 3 — Interactive UI and `/r/[slug]` report page — Implemented; live database verification pending
 
 - Added the home-page layout and workload intake with natural-language/manual tabs, editable fields, inferred-field indicators, and schema-validated parser responses.
-- Added a deterministic optimization dashboard with live lever breakdown and a save/share action that posts validated workloads to `/api/reports`.
-- Added `/r/[slug]` report rendering and a lead-unlock form backed by `PATCH /api/reports/[slug]`; the page avoids rendering private lead fields.
+- Added a deterministic optimization dashboard with a per-lever savings chart and exact USD breakdown, plus a save/share action that posts validated workloads to `/api/reports`.
+- Added Zod-validated browser persistence for workload lines, per-model price/quality/trade-off comparisons, and savings-aware Meterline-review or price-alert-preference forms. Price-alert preferences are stored with reports; automated alert delivery is not yet implemented.
+- Added `/r/[slug]` report rendering and a lead-unlock form backed by `PATCH /api/reports/[slug]`; public page metadata and its dynamic Open Graph/Twitter share image expose savings figures but omit email and company name.
 - Aligned UI defaults and controls to canonical model IDs and the Zod task/quality enums.
+- Added a catalog coverage test ensuring all six providers retain flagship, mid, and small model tiers.
 - Verify database-backed save, report retrieval, and unlock against a configured non-production database.
 
 ## Day 4 — Vercel deployment and end-to-end QA — Planned
