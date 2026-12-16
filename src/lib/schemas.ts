@@ -45,6 +45,28 @@ export const PlainEnglishRequestSchema = z.object({
     .max(1500, 'Description must be 1,500 characters or fewer.'),
 });
 
+export const ParseWorkloadRequestSchema = PlainEnglishRequestSchema;
+
+export const LLMParseOutputSchema = z.object({
+  workloads: z
+    .array(WorkloadLineSchema.omit({ id: true }))
+    .min(1)
+    .max(10),
+  confidenceNotes: z.string().optional(),
+});
+
+export const CreateReportRequestSchema = z.object({
+  workloads: z.array(WorkloadLineSchema).min(1).max(10),
+  companyName: z.string().max(100).optional(),
+  workEmail: z.preprocess(
+    (value) => (value === '' ? undefined : value),
+    z.email().optional()
+  ),
+  roleTitle: z.string().max(80).optional(),
+  monthlySpendBand: z.string().max(50).optional(),
+  priceDropAlertEnabled: z.boolean().default(false),
+});
+
 export const LeadCaptureSchema = z.object({
   email: z.email('Please enter a valid work email.'),
   companyName: z.string().max(100).optional(),
