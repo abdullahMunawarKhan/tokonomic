@@ -6,7 +6,36 @@ import {
   LLMParseOutputSchema,
 } from '@/lib/schemas';
 import { MODEL_CATALOG } from '@/lib/models';
-import { checkParseRateLimit } from '@/lib/rate-limit';
+import {
+  checkParseIpRateLimit,
+  getClientIp,
+  reserveParseDailyBudget,
+  type RateLimitDecision,
+} from '@/lib/rate-limit';
+
+const PARSER_TIMEOUT_MS = 15_000;
+
+function rateLimitResponse(
+  check: Extract<RateLimitDecision, { allowed: false }>
+) {
+  const unavailable = check.reason === 'rate_limit_unavailable';
+  const message =
+    check.reason === 'daily_budget_cap'
+      ? 'Daily AI parser budget reached. Please use the manual form below.'
+      : check.reason === 'ip_rate_limit'
+        ? 'Too many parse requests. Please wait a moment or use the manual form.'
+        : 'AI parsing is temporarily unavailable. Please use the manual form.';
+
+  return NextResponse.json(
+    { error: message, fallbackToManual: true },
+    {
+      status: unavailable ? 503 : 429,
+      ...(check.retryAfterSec
+        ? { headers: { 'Retry-After': String(check.retryAfterSec) } }
+        : {}),
+    }
+  );
+}
 
 const SYSTEM_PROMPT = `You are Toknomic's deterministic LLM workload parser.
 Extract structured API workload lines from the user's plain-English description.
@@ -39,24 +68,9 @@ ${MODEL_CATALOG.map((m) => `   - "${m.id}" (${m.name} by ${m.provider})`).join('
 
 export async function POST(req: NextRequest) {
   try {
-    const ip =
-      req.headers.get('x-forwarded-for')?.split(',')[0]?.trim() || '127.0.0.1';
-
-    const rateCheck = await checkParseRateLimit(ip);
-    if (!rateCheck.allowed) {
-      return NextResponse.json(
-        {
-          error:
-            rateCheck.reason === 'daily_budget_cap'
-              ? 'Daily AI parser budget reached. Please use the manual form below.'
-              : 'Too many parse requests. Please wait a moment or use the manual form.',
-          fallbackToManual: true,
-        },
-        {
-          status: 429,
-          headers: { 'Retry-After': String(rateCheck.retryAfterSec ?? 60) },
-        }
-      );
+    const ipRateCheck = await checkParseIpRateLimit(getClientIp(req));
+    if (!ipRateCheck.allowed) {
+      return rateLimitResponse(ipRateCheck);
     }
 
     const body = await req.json();
@@ -81,10 +95,18 @@ export async function POST(req: NextRequest) {
       );
     }
 
+    const budgetCheck = await reserveParseDailyBudget();
+    if (!budgetCheck.allowed) {
+      return rateLimitResponse(budgetCheck);
+    }
+
     const ai = new GoogleGenAI({ apiKey: process.env.GEMINI_API_KEY });
 
     const controller = new AbortController();
-    const timeout = setTimeout(() => controller.abort(), 15_000);
+    const timeout = setTimeout(
+      () => controller.abort(),
+      PARSER_TIMEOUT_MS
+    );
 
     let rawText = '';
     try {
@@ -100,6 +122,9 @@ export async function POST(req: NextRequest) {
           systemInstruction: SYSTEM_PROMPT,
           responseMimeType: 'application/json',
           temperature: 0.1,
+          maxOutputTokens: 800,
+          abortSignal: controller.signal,
+          httpOptions: { timeout: PARSER_TIMEOUT_MS },
         },
       });
       rawText = response.text ?? '';
@@ -129,12 +154,14 @@ export async function POST(req: NextRequest) {
       confidenceNotes: validated.data.confidenceNotes ?? null,
     });
   } catch (err) {
-    const isAbort = err instanceof Error && err.name === 'AbortError';
+    const isAbort =
+      err instanceof Error &&
+      (err.name === 'AbortError' || err.name === 'TimeoutError');
     console.error('POST /api/parse-workload error:', err);
     return NextResponse.json(
       {
         error: isAbort
-          ? 'AI parser timed out after 15s. Please use the manual form.'
+          ? 'AI parser timed out after 15 seconds. Please use the manual form.'
           : 'Unable to parse description automatically. Please use the manual form.',
         fallbackToManual: true,
       },

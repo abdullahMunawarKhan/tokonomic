@@ -1,8 +1,17 @@
 'use client';
 
-import { useMemo, useState } from 'react';
+import { useMemo, useState, type FormEvent } from 'react';
 import { useRouter } from 'next/navigation';
 import { Loader2, Save } from 'lucide-react';
+import {
+  Bar,
+  BarChart,
+  CartesianGrid,
+  ResponsiveContainer,
+  Tooltip,
+  XAxis,
+  YAxis,
+} from 'recharts';
 import { type WorkloadLineInput } from '@/lib/schemas';
 import { calculateWorkloadOptimization } from '@/lib/cost-engine';
 import { Badge } from '@/components/ui/badge';
@@ -16,6 +25,11 @@ import {
 
 interface OptimizationDashboardProps {
   workloads: WorkloadLineInput[];
+}
+
+interface SaveReportOptions {
+  workEmail?: string;
+  priceDropAlertEnabled?: boolean;
 }
 
 const LEVERS = [
@@ -52,6 +66,7 @@ export function OptimizationDashboard({
   const router = useRouter();
   const [isSaving, setIsSaving] = useState(false);
   const [saveError, setSaveError] = useState<string | null>(null);
+  const [workEmail, setWorkEmail] = useState('');
   const summary = useMemo(
     () =>
       workloads.length > 0
@@ -59,8 +74,28 @@ export function OptimizationDashboard({
         : null,
     [workloads]
   );
+  const leverChartData = summary
+    ? LEVERS.map(({ key, label }) => ({
+        label,
+        savings: summary.leverTotals[key],
+      }))
+    : [];
 
-  async function saveReport() {
+  const isAlreadyOptimal =
+    summary !== null &&
+    summary.lines.length > 0 &&
+    summary.lines.every(
+      (line) => line.recommendedModel.id === line.currentModel.id
+    );
+  const showPriceAlertSignup =
+    summary !== null &&
+    (summary.monthlySavings < 50 || isAlreadyOptimal);
+  const showMeterlineReview =
+    summary !== null &&
+    summary.monthlySavings > 1000 &&
+    !showPriceAlertSignup;
+
+  async function saveReport(options: SaveReportOptions = {}) {
     if (!workloads.length || isSaving) return;
 
     setIsSaving(true);
@@ -69,7 +104,7 @@ export function OptimizationDashboard({
       const response = await fetch('/api/reports', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ workloads }),
+        body: JSON.stringify({ workloads, ...options }),
       });
 
       const body: unknown = await response.json();
@@ -98,6 +133,14 @@ export function OptimizationDashboard({
     } finally {
       setIsSaving(false);
     }
+  }
+
+  function handleLeadSubmit(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    void saveReport({
+      workEmail: workEmail.trim(),
+      priceDropAlertEnabled: showPriceAlertSignup,
+    });
   }
 
   if (!summary) {
@@ -152,21 +195,71 @@ export function OptimizationDashboard({
 
       <Card>
         <CardHeader>
-          <CardTitle>Optimization breakdown</CardTitle>
+          <CardTitle>Monthly savings by optimization lever</CardTitle>
         </CardHeader>
-        <CardContent className="space-y-2">
-          {LEVERS.map(({ key, label }) => {
-            const amount = summary.leverTotals[key];
-            return (
+        <CardContent className="space-y-4">
+          <div
+            className="h-[280px] w-full"
+            role="img"
+            aria-label="Bar chart showing monthly savings in US dollars for each optimization lever"
+          >
+            <ResponsiveContainer width="100%" height="100%">
+              <BarChart
+                data={leverChartData}
+                layout="vertical"
+                margin={{ top: 8, right: 20, bottom: 28, left: 0 }}
+              >
+                <CartesianGrid
+                  horizontal={false}
+                  stroke="currentColor"
+                  strokeOpacity={0.15}
+                />
+                <XAxis
+                  type="number"
+                  tickFormatter={(value) => formatUsd(Number(value))}
+                  tick={{ fill: 'currentColor', fontSize: 11 }}
+                  axisLine={{ stroke: 'currentColor', strokeOpacity: 0.25 }}
+                  tickLine={false}
+                  label={{
+                    value: 'Monthly savings (USD)',
+                    position: 'insideBottom',
+                    offset: -16,
+                  }}
+                />
+                <YAxis
+                  type="category"
+                  dataKey="label"
+                  width={150}
+                  tick={{ fill: 'currentColor', fontSize: 11 }}
+                  axisLine={false}
+                  tickLine={false}
+                />
+                <Tooltip
+                  formatter={(value) => [
+                    formatUsd(Number(value)),
+                    'Monthly savings',
+                  ]}
+                />
+                <Bar
+                  dataKey="savings"
+                  name="Monthly savings"
+                  fill="#059669"
+                  radius={[0, 4, 4, 0]}
+                />
+              </BarChart>
+            </ResponsiveContainer>
+          </div>
+          <div className="space-y-2">
+            {leverChartData?.map(({ label, savings }) => (
               <div
-                key={key}
+                key={label}
                 className="flex items-center justify-between gap-4 text-sm"
               >
                 <span className="text-muted-foreground">{label}</span>
-                <span className="font-mono">{formatUsd(amount)}</span>
+                <span className="font-mono">{formatUsd(savings)}</span>
               </div>
-            );
-          })}
+            ))}
+          </div>
         </CardContent>
       </Card>
 
@@ -204,22 +297,29 @@ export function OptimizationDashboard({
             )}
             {line.topThreeOptions.length > 0 && (
               <div className="border-t pt-3">
-                <p className="mb-2 text-xs font-medium">Eligible alternatives</p>
+                <p className="mb-2 text-xs font-medium">
+                  Top eligible model options
+                </p>
                 <ul className="space-y-1.5">
                   {line.topThreeOptions.map((option) => (
                     <li
                       key={option.model.id}
-                      className="flex flex-wrap justify-between gap-2 text-xs"
+                      className="rounded-md bg-muted/40 p-2"
                     >
-                      <span>
-                        {option.model.name}
-                        <span className="ml-1 text-muted-foreground">
-                          ({option.qualityLabel})
+                      <div className="flex flex-wrap justify-between gap-2 text-xs">
+                        <span>
+                          {option.model.name}
+                          <span className="ml-1 text-muted-foreground">
+                            ({option.qualityLabel})
+                          </span>
                         </span>
-                      </span>
-                      <span className="font-mono">
-                        {formatUsd(option.estimatedMonthlyCost)} / mo
-                      </span>
+                        <span className="font-mono">
+                          {formatUsd(option.estimatedMonthlyCost)} / mo
+                        </span>
+                      </div>
+                      <p className="mt-1 text-xs text-muted-foreground">
+                        {option.tradeoff}
+                      </p>
                     </li>
                   ))}
                 </ul>
@@ -229,11 +329,93 @@ export function OptimizationDashboard({
         </Card>
       ))}
 
+      {showMeterlineReview && (
+        <Card className="border-emerald-500/60 bg-emerald-500/5">
+          <CardHeader>
+            <CardTitle>Significant savings: request a Meterline review</CardTitle>
+          </CardHeader>
+          <CardContent className="space-y-3">
+            <p className="text-sm">
+              This workload is estimated to save {formatUsd(summary.monthlySavings)} per
+              month. The estimate includes {formatUsd(summary.leverTotals.meterlineDiscount)} per
+              month from Meterline&apos;s assumed 20% committed-use discount; actual
+              eligibility and terms may vary.
+            </p>
+            <form onSubmit={handleLeadSubmit} className="space-y-2">
+              <label htmlFor="meterline-work-email" className="text-sm font-medium">
+                Work email
+              </label>
+              <input
+                id="meterline-work-email"
+                type="email"
+                autoComplete="email"
+                required
+                value={workEmail}
+                onChange={(event) => setWorkEmail(event.target.value)}
+                className="h-10 w-full rounded-md border border-input bg-background px-3 text-sm"
+                placeholder="you@company.com"
+              />
+              <Button type="submit" className="w-full" disabled={isSaving}>
+                {isSaving ? (
+                  <Loader2 className="mr-2 h-4 w-4 animate-spin" />
+                ) : (
+                  <Save className="mr-2 h-4 w-4" />
+                )}
+                Save audit and request a Meterline review
+              </Button>
+            </form>
+          </CardContent>
+        </Card>
+      )}
+
+      {showPriceAlertSignup && (
+        <Card className="border-sky-500/50 bg-sky-500/5">
+          <CardHeader>
+            <CardTitle>An honest read on this workload</CardTitle>
+          </CardHeader>
+          <CardContent className="space-y-3">
+            <p className="text-sm">
+              {isAlreadyOptimal
+                ? 'Your workloads already use their recommended models, so there is no model downgrade to push.'
+                : `The estimated savings are ${formatUsd(summary.monthlySavings)} per month, so a sales call may not be worthwhile.`}
+            </p>
+            <p className="text-sm text-muted-foreground">
+              Save your audit with a work email to register a price-drop-alert
+              preference. The preference is stored with the audit; automated
+              price monitoring and alert delivery are not active yet.
+            </p>
+            <form onSubmit={handleLeadSubmit} className="space-y-2">
+              <label htmlFor="price-alert-work-email" className="text-sm font-medium">
+                Work email
+              </label>
+              <input
+                id="price-alert-work-email"
+                type="email"
+                autoComplete="email"
+                required
+                value={workEmail}
+                onChange={(event) => setWorkEmail(event.target.value)}
+                className="h-10 w-full rounded-md border border-input bg-background px-3 text-sm"
+                placeholder="you@company.com"
+              />
+              <Button type="submit" className="w-full" disabled={isSaving}>
+                {isSaving ? (
+                  <Loader2 className="mr-2 h-4 w-4 animate-spin" />
+                ) : (
+                  <Save className="mr-2 h-4 w-4" />
+                )}
+                Save audit and register price-drop preference
+              </Button>
+            </form>
+          </CardContent>
+        </Card>
+      )}
+
       <div className="space-y-2">
         <Button
           type="button"
           className="w-full bg-emerald-600 text-white hover:bg-emerald-700"
-          onClick={saveReport}
+          onClick={() => void saveReport()}
           disabled={isSaving}
         >
           {isSaving ? (

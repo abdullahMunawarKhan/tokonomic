@@ -4,9 +4,38 @@ import { Resend } from 'resend';
 import { prisma } from '@/lib/prisma';
 import { CreateReportRequestSchema } from '@/lib/schemas';
 import { calculateWorkloadOptimization } from '@/lib/cost-engine';
+import { checkLeadRateLimit, getClientIp } from '@/lib/rate-limit';
 
 export async function POST(req: NextRequest) {
   try {
+    let rateCheck: Awaited<ReturnType<typeof checkLeadRateLimit>>;
+    try {
+      rateCheck = await checkLeadRateLimit(getClientIp(req));
+    } catch (error) {
+      console.error('POST /api/reports rate limit error:', error);
+      return NextResponse.json(
+        { error: 'Report capture is temporarily unavailable.' },
+        { status: 503 }
+      );
+    }
+
+    if (!rateCheck.allowed) {
+      const unavailable = rateCheck.reason === 'rate_limit_unavailable';
+      return NextResponse.json(
+        {
+          error: unavailable
+            ? 'Report capture is temporarily unavailable.'
+            : 'Too many report requests. Please wait before trying again.',
+        },
+        {
+          status: unavailable ? 503 : 429,
+          ...(rateCheck.retryAfterSec
+            ? { headers: { 'Retry-After': String(rateCheck.retryAfterSec) } }
+            : {}),
+        }
+      );
+    }
+
     const body = await req.json();
     const parsed = CreateReportRequestSchema.safeParse(body);
 

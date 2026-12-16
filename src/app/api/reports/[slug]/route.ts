@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { z } from 'zod';
 import { prisma } from '@/lib/prisma';
+import { checkLeadRateLimit, getClientIp } from '@/lib/rate-limit';
 
 const UnlockSchema = z.object({
   workEmail: z.string().trim().email('Valid work email is required'),
@@ -13,6 +14,34 @@ export async function PATCH(
   context: { params: Promise<{ slug: string }> }
 ) {
   const { slug } = await context.params;
+
+  let rateCheck: Awaited<ReturnType<typeof checkLeadRateLimit>>;
+  try {
+    rateCheck = await checkLeadRateLimit(getClientIp(req));
+  } catch (error) {
+    console.error('PATCH /api/reports/[slug] rate limit error:', error);
+    return NextResponse.json(
+      { error: 'Report unlock is temporarily unavailable.' },
+      { status: 503 }
+    );
+  }
+
+  if (!rateCheck.allowed) {
+    const unavailable = rateCheck.reason === 'rate_limit_unavailable';
+    return NextResponse.json(
+      {
+        error: unavailable
+          ? 'Report unlock is temporarily unavailable.'
+          : 'Too many unlock requests. Please wait before trying again.',
+      },
+      {
+        status: unavailable ? 503 : 429,
+        ...(rateCheck.retryAfterSec
+          ? { headers: { 'Retry-After': String(rateCheck.retryAfterSec) } }
+          : {}),
+      }
+    );
+  }
 
   let body: unknown;
   try {
