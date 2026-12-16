@@ -13,6 +13,11 @@ const eslintConfig = defineConfig([
     "migrations/**",
     "src/generated/**",
     "src/prisma/generated/**",
+    "src/prisma/contract.d.ts",
+    ".agents/skills/**",
+    ".claude/skills/**",
+    ".cursor/skills/**",
+    ".devin/skills/**",
   ]),
 ]);
 
