@@ -21,6 +21,7 @@
 ## Day 2
 2026-12-17
 **Hours worked:** 7
+**Commits:** `a6b7938` feat: add spend-band selector, strict quality floor, and Meterline booking handoff (7 files, +227/−51) · `6e7b532` docs: add pricing dates, tier benchmarks, stack rationale, scaling plan, and Day 2 log (5 files, +161/−68); both pushed to `main`.
 **Shipped today:**
 - Closed MVP #5 (monthly LLM spend band): added `MONTHLY_SPEND_BANDS` and `ReportUnlockRequestSchema` to `src/lib/schemas.ts`, wired an optional spend-range `Select` into `ReportUnlockForm.tsx`, and persisted the selection through `PATCH /api/reports/[slug]` by reusing the existing `monthlySpendBand` column — no contract change or migration needed, and an empty selector never overwrites a stored band.
 - Closed MVP #3 (strict quality guarantee) in `src/lib/cost-engine.ts`: the engine now keeps the current model only when it meets the quality-requirement ceiling *and* no eligible model is strictly cheaper; when the current model is under-qualified it recommends the cheapest model that actually meets the ceiling and emits an explicit cost-increase warning + reason instead of silently keeping the weaker model; when *no* catalog model qualifies it keeps the current model and warns for manual validation. Added `cost-engine.test.ts` Test 11 (11 tests total) proving the under-qualified model is upgraded and no false savings are claimed.
