@@ -67,6 +67,16 @@ export const CreateReportRequestSchema = z.object({
   priceDropAlertEnabled: z.boolean().default(false),
 });
 
+/** Canonical monthly LLM spend bands captured during lead-unlock (MVP #5). */
+export const MONTHLY_SPEND_BANDS = [
+  '<$1k/mo',
+  '$1k–$5k/mo',
+  '$5k–$25k/mo',
+  '$25k+/mo',
+] as const;
+
+export const MonthlySpendBandSchema = z.enum(MONTHLY_SPEND_BANDS);
+
 export const LeadCaptureSchema = z.object({
   email: z.email('Please enter a valid work email.'),
   companyName: z.string().max(100).optional(),
@@ -74,6 +84,14 @@ export const LeadCaptureSchema = z.object({
   monthlySpendBand: z.string().max(50).optional(),
   priceDropAlertEnabled: z.boolean().default(false),
   lines: z.array(WorkloadLineSchema).min(1).max(10),
+});
+
+/** Payload accepted by PATCH /api/reports/[slug] to unlock a saved report. */
+export const ReportUnlockRequestSchema = z.object({
+  workEmail: z.string().trim().email('Valid work email is required'),
+  companyName: z.string().trim().max(100).optional(),
+  roleTitle: z.string().trim().max(80).optional(),
+  spendBand: MonthlySpendBandSchema.optional(),
 });
 
 export type WorkloadLineInput = z.infer<typeof WorkloadLineSchema>;

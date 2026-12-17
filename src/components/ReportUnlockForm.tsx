@@ -2,9 +2,17 @@
 
 import { useState, type FormEvent } from 'react';
 import { useRouter } from 'next/navigation';
+import { MONTHLY_SPEND_BANDS } from '@/lib/schemas';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from '@/components/ui/select';
 
 interface ReportUnlockFormProps {
   slug: string;
@@ -26,6 +34,7 @@ export function ReportUnlockForm({ slug }: ReportUnlockFormProps) {
   const router = useRouter();
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [spendBand, setSpendBand] = useState('');
 
   async function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -43,6 +52,7 @@ export function ReportUnlockForm({ slug }: ReportUnlockFormProps) {
           workEmail: formData.get('workEmail'),
           companyName: formData.get('companyName') || undefined,
           roleTitle: formData.get('roleTitle') || undefined,
+          spendBand: spendBand || undefined,
         }),
       });
 
@@ -107,6 +117,24 @@ export function ReportUnlockForm({ slug }: ReportUnlockFormProps) {
           autoComplete="organization-title"
           maxLength={80}
         />
+      </div>
+      <div className="space-y-1.5">
+        <Label htmlFor="spendBand">Monthly LLM spend (optional)</Label>
+        <Select
+          value={spendBand}
+          onValueChange={setSpendBand}
+        >
+          <SelectTrigger id="spendBand" className="w-full">
+            <SelectValue placeholder="Select a range" />
+          </SelectTrigger>
+          <SelectContent>
+            {MONTHLY_SPEND_BANDS.map((band) => (
+              <SelectItem key={band} value={band}>
+                {band}
+              </SelectItem>
+            ))}
+          </SelectContent>
+        </Select>
       </div>
       {error && (
         <p role="alert" className="text-sm text-destructive">

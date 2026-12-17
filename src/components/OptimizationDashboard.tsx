@@ -2,7 +2,8 @@
 
 import { useMemo, useState, type FormEvent } from 'react';
 import { useRouter } from 'next/navigation';
-import { Loader2, Save } from 'lucide-react';
+import Link from 'next/link';
+import { CalendarClock, CheckCircle2, Loader2, Save } from 'lucide-react';
 import {
   Bar,
   BarChart,
@@ -30,7 +31,12 @@ interface OptimizationDashboardProps {
 interface SaveReportOptions {
   workEmail?: string;
   priceDropAlertEnabled?: boolean;
+  /** Navigate to the saved report once it is created (default true). */
+  redirect?: boolean;
 }
+
+/** Configurable scheduling handoff for the high-savings Meterline review CTA. */
+const METERLINE_BOOKING_URL = process.env.NEXT_PUBLIC_METERLINE_BOOKING_URL;
 
 const LEVERS = [
   { key: 'downgrade', label: 'Model downgrade' },
@@ -67,6 +73,9 @@ export function OptimizationDashboard({
   const [isSaving, setIsSaving] = useState(false);
   const [saveError, setSaveError] = useState<string | null>(null);
   const [workEmail, setWorkEmail] = useState('');
+  const [meterlineSavedSlug, setMeterlineSavedSlug] = useState<string | null>(
+    null
+  );
   const summary = useMemo(
     () =>
       workloads.length > 0
@@ -95,16 +104,19 @@ export function OptimizationDashboard({
     summary.monthlySavings > 1000 &&
     !showPriceAlertSignup;
 
-  async function saveReport(options: SaveReportOptions = {}) {
-    if (!workloads.length || isSaving) return;
+  async function saveReport(
+    options: SaveReportOptions = {}
+  ): Promise<string | null> {
+    if (!workloads.length || isSaving) return null;
 
+    const { redirect = true, ...payload } = options;
     setIsSaving(true);
     setSaveError(null);
     try {
       const response = await fetch('/api/reports', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ workloads, ...options }),
+        body: JSON.stringify({ workloads, ...payload }),
       });
 
       const body: unknown = await response.json();
@@ -123,13 +135,17 @@ export function OptimizationDashboard({
         throw new Error('The report service returned an invalid response.');
       }
 
-      router.push(`/r/${encodeURIComponent(body.slug)}`);
+      if (redirect) {
+        router.push(`/r/${encodeURIComponent(body.slug)}`);
+      }
+      return body.slug;
     } catch (error) {
       setSaveError(
         error instanceof Error
           ? error.message
           : 'Unable to save this audit report.'
       );
+      return null;
     } finally {
       setIsSaving(false);
     }
@@ -141,6 +157,17 @@ export function OptimizationDashboard({
       workEmail: workEmail.trim(),
       priceDropAlertEnabled: showPriceAlertSignup,
     });
+  }
+
+  async function handleMeterlineSubmit(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    const slug = await saveReport({
+      workEmail: workEmail.trim(),
+      redirect: false,
+    });
+    if (slug) {
+      setMeterlineSavedSlug(slug);
+    }
   }
 
   if (!summary) {
@@ -341,29 +368,61 @@ export function OptimizationDashboard({
               month from Meterline&apos;s assumed 20% committed-use discount; actual
               eligibility and terms may vary.
             </p>
-            <form onSubmit={handleLeadSubmit} className="space-y-2">
-              <label htmlFor="meterline-work-email" className="text-sm font-medium">
-                Work email
-              </label>
-              <input
-                id="meterline-work-email"
-                type="email"
-                autoComplete="email"
-                required
-                value={workEmail}
-                onChange={(event) => setWorkEmail(event.target.value)}
-                className="h-10 w-full rounded-md border border-input bg-background px-3 text-sm"
-                placeholder="you@company.com"
-              />
-              <Button type="submit" className="w-full" disabled={isSaving}>
-                {isSaving ? (
-                  <Loader2 className="mr-2 h-4 w-4 animate-spin" />
+            {meterlineSavedSlug ? (
+              <div className="space-y-3 rounded-md border border-emerald-500/40 bg-background/60 p-3">
+                <p className="flex items-center gap-2 text-sm font-medium text-emerald-700 dark:text-emerald-400">
+                  <CheckCircle2 className="h-4 w-4" />
+                  Your Meterline review request is confirmed.
+                </p>
+                {METERLINE_BOOKING_URL ? (
+                  <Button asChild className="w-full bg-emerald-600 text-white hover:bg-emerald-700">
+                    <a
+                      href={METERLINE_BOOKING_URL}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                    >
+                      <CalendarClock className="mr-2 h-4 w-4" />
+                      Book 15-min Architecture Review
+                    </a>
+                  </Button>
                 ) : (
-                  <Save className="mr-2 h-4 w-4" />
+                  <p className="text-xs text-muted-foreground">
+                    We&apos;ll follow up with a scheduling link shortly. Set{' '}
+                    <code>NEXT_PUBLIC_METERLINE_BOOKING_URL</code> to offer instant
+                    15-min architecture-review booking.
+                  </p>
                 )}
-                Save audit and request a Meterline review
-              </Button>
-            </form>
+                <Button asChild variant="outline" size="sm" className="w-full">
+                  <Link href={`/r/${encodeURIComponent(meterlineSavedSlug)}`}>
+                    Open your saved audit
+                  </Link>
+                </Button>
+              </div>
+            ) : (
+              <form onSubmit={handleMeterlineSubmit} className="space-y-2">
+                <label htmlFor="meterline-work-email" className="text-sm font-medium">
+                  Work email
+                </label>
+                <input
+                  id="meterline-work-email"
+                  type="email"
+                  autoComplete="email"
+                  required
+                  value={workEmail}
+                  onChange={(event) => setWorkEmail(event.target.value)}
+                  className="h-10 w-full rounded-md border border-input bg-background px-3 text-sm"
+                  placeholder="you@company.com"
+                />
+                <Button type="submit" className="w-full" disabled={isSaving}>
+                  {isSaving ? (
+                    <Loader2 className="mr-2 h-4 w-4 animate-spin" />
+                  ) : (
+                    <Save className="mr-2 h-4 w-4" />
+                  )}
+                  Save audit and request a Meterline review
+                </Button>
+              </form>
+            )}
           </CardContent>
         </Card>
       )}

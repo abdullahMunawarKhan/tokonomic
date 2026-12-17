@@ -199,6 +199,36 @@ describe('Toknomic Deterministic Cost Engine', () => {
             4
         );
     });
+
+    it('11. upgrades to the cheapest qualifying model and flags the cost increase instead of silently keeping an under-qualified model', () => {
+        const result = calculateWorkloadOptimization([
+            {
+                id: 'line-1',
+                label: 'Agentic Pipeline on a Small Model',
+                modelId: 'gpt-6-luna',
+                requestsPerMonth: 100_000,
+                avgInputTokens: 1_000,
+                avgOutputTokens: 500,
+                taskType: 'agentic_multistep',
+                qualityRequirement: 'must_stay_frontier',
+                repeatedPrefixPct: 0,
+                batchablePct: 0,
+                inferredFields: [],
+            },
+        ]);
+
+        const line = result.lines[0];
+        // GPT-6 Luna is a small model and cannot satisfy must_stay_frontier agentic work,
+        // so the engine must recommend the cheapest frontier-capable model even though it costs more.
+        expect(line.currentModel.id).toBe('gpt-6-luna');
+        expect(line.recommendedModel.id).toBe('deepseek-v4-pro');
+        expect(line.leverBreakdown.downgrade).toBe(0);
+        expect(line.warnings.join(' ')).toMatch(/does not meet/);
+        expect(line.reason).toMatch(/does not meet|raises base token cost/);
+        // The upgrade costs more than the current spend, so no positive savings are claimed.
+        expect(line.optimizedMonthlyCost).toBeGreaterThan(line.currentMonthlyCost);
+        expect(result.monthlySavings).toBe(0);
+    });
 });
 
 describe('Toknomic Zod Schema Validation (LLM Output & Abuse Guards)', () => {

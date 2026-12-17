@@ -84,9 +84,10 @@ export function calculateWorkloadOptimization(
 
     // 1. Find eligible models meeting quality requirement for this taskType
     const maxAllowedTier = getRequiredCapabilityLevel(line.qualityRequirement);
-    const eligibleModels = MODEL_CATALOG.filter(
-      (m) => m.taskCapability[line.taskType] <= maxAllowedTier
-    ).sort(
+    const requirementLabel = line.qualityRequirement.replaceAll('_', ' ');
+    const meetsRequirement = (model: ModelSpec) =>
+      model.taskCapability[line.taskType] <= maxAllowedTier;
+    const eligibleModels = MODEL_CATALOG.filter(meetsRequirement).sort(
       (a, b) =>
         computeBaseMonthlyCost(
           a,
@@ -102,17 +103,38 @@ export function calculateWorkloadOptimization(
         )
     );
 
-    const cheapestEligible = eligibleModels[0] ?? currentModel;
-    const costOnCheapest = computeBaseMonthlyCost(
-      cheapestEligible,
-      line.requestsPerMonth,
-      line.avgInputTokens,
-      line.avgOutputTokens
-    );
+    const cheapestEligible = eligibleModels[0];
+    const currentMeetsRequirement = meetsRequirement(currentModel);
+    const costOnCheapest = cheapestEligible
+      ? computeBaseMonthlyCost(
+          cheapestEligible,
+          line.requestsPerMonth,
+          line.avgInputTokens,
+          line.avgOutputTokens
+        )
+      : currentMonthlyCost;
 
-    // Only recommend downgrade if it actually saves money
-    const recommendedModel =
-      costOnCheapest < currentMonthlyCost ? cheapestEligible : currentModel;
+    // STRICT QUALITY GUARANTEE: never silently keep a model that fails the user's
+    // quality bar.
+    // - If the current model already meets the requirement and no qualifying model is
+    //   cheaper, keep it.
+    // - If the current model is under-qualified, recommend the cheapest model that
+    //   actually meets the requirement — even when that raises cost — and say so.
+    let recommendedModel: ModelSpec;
+    let upgradeIncreasesCost = false;
+    if (!cheapestEligible) {
+      recommendedModel = currentModel;
+      warnings.push(
+        `No catalog model meets the "${requirementLabel}" requirement for this task type; keeping ${currentModel.name}. Validate this workload manually.`
+      );
+    } else if (!currentMeetsRequirement) {
+      recommendedModel = cheapestEligible;
+      upgradeIncreasesCost = costOnCheapest > currentMonthlyCost;
+    } else {
+      // Only recommend a downgrade if it actually saves money
+      recommendedModel =
+        costOnCheapest < currentMonthlyCost ? cheapestEligible : currentModel;
+    }
 
     // LEVER 1: Model Downgrade
     const afterDowngradeCost = computeBaseMonthlyCost(
@@ -122,6 +144,18 @@ export function calculateWorkloadOptimization(
       line.avgOutputTokens
     );
     const downgradeSavings = Math.max(0, currentMonthlyCost - afterDowngradeCost);
+
+    let upgradeIncreasePercent = 0;
+    if (upgradeIncreasesCost) {
+      upgradeIncreasePercent = Math.round(
+        ((afterDowngradeCost - currentMonthlyCost) /
+          Math.max(currentMonthlyCost, 0.01)) *
+          100
+      );
+      warnings.push(
+        `${currentModel.name} does not meet your "${requirementLabel}" requirement for this task type, so we recommend the cheapest model that does instead of keeping an under-qualified model. Moving to ${recommendedModel.name} raises base token cost by ~${upgradeIncreasePercent}% before caching, routing, and Meterline committed rates.`
+      );
+    }
 
     // LEVER 2: Prompt Caching (applied strictly to the RECOMMENDED model's input cost)
     const effectiveCacheRatio =
@@ -213,10 +247,15 @@ export function calculateWorkloadOptimization(
       tradeoff: m.tradeoffNote,
     }));
 
-    const reason =
-      recommendedModel.id === currentModel.id
-        ? `${currentModel.name} is already the optimal model for ${line.qualityRequirement.replaceAll('_', ' ')}; savings come from caching, routing, and Meterline committed rates.`
-        : `Switching from ${currentModel.name} to ${recommendedModel.name} satisfies your ${line.qualityRequirement.replaceAll('_', ' ')} threshold while cutting base token rates by ${Math.round((downgradeSavings / Math.max(currentMonthlyCost, 0.01)) * 100)}%.`;
+    const reason = (() => {
+      if (recommendedModel.id === currentModel.id) {
+        return `${currentModel.name} is already the optimal model for ${requirementLabel}; savings come from caching, routing, and Meterline committed rates.`;
+      }
+      if (upgradeIncreasesCost) {
+        return `${currentModel.name} does not meet your ${requirementLabel} requirement for this task type, so we recommend ${recommendedModel.name} — the cheapest model that does. This raises base token cost by ~${upgradeIncreasePercent}%; remaining savings come from caching, routing, and Meterline committed rates.`;
+      }
+      return `Switching from ${currentModel.name} to ${recommendedModel.name} satisfies your ${requirementLabel} threshold while cutting base token rates by ${Math.round((downgradeSavings / Math.max(currentMonthlyCost, 0.01)) * 100)}%.`;
+    })();
 
     return {
       lineId: line.id,
