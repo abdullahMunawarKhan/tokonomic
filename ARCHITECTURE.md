@@ -82,3 +82,29 @@ Each lever consumes the prior lever's residual, so the breakdown is sequential r
 - Although `@prisma/adapter-pg` appears in `package.json`, the current runtime module does not import it. The active runtime path is `@prisma/orm-postgres/runtime`; do not describe the adapter as the current connection implementation.
 
 `AuditReport` has indexes on `slug` and `email`. Its `slug` uniqueness constraint is the database-level guard against duplicate public identifiers. The report route currently writes the generated report through `prisma.orm.public.AuditReport.create`; actual connectivity depends on configured database URLs and has not been validated by these architecture notes.
+
+## Why we chose this stack
+
+Every choice below is tied to the product's two hard constraints: the deterministic, auditable cost math must never depend on a model's mood, and the parser must stay inside the assignment's **$5/day** ceiling.
+
+| Layer | Choice | Why |
+|---|---|---|
+| Framework | **Next.js 16 App Router** (React 19) | One deployable serves the marketing page, the client intake/dashboard, the JSON route handlers (`/api/parse-workload`, `/api/reports`, `/api/reports/[slug]`), and the dynamic `/r/[slug]` share page with per-report metadata and Open Graph image. Server Components keep Prisma/DB access and the share page server-side so no database credentials reach the browser, and route handlers let each API colocate its Zod schema with its logic. |
+| Language | **TypeScript** | The cost engine and Zod schemas are the product's promise, so their types must not drift. `z.infer` types are shared between the builder UI, the parser contract, and the API, and `tsc --noEmit` runs in CI. |
+| Database | **Prisma 8 + Supabase Postgres** | [`contract.prisma`](src/prisma/contract.prisma) yields a typed client and a single `AuditReport` row per report with a unique `slug`, JSON columns for workload lines/recommendations, and cheap indexes. Reports are small, relational, and need unique-index guarantees, so Postgres fits better than a document store. Supabase supplies managed Postgres with both a pooled runtime URL and a direct/session URL for CLI contract operations. |
+| Rate limiting / budget | **Upstash Redis** | Serverless Redis over HTTP works from serverless/edge runtimes without a long-lived connection. It backs the parser's per-IP sliding window, the atomic global daily reservation (900 × $0.005 ≈ $4.50/day, below the $5 ceiling), and the 10-per-IP-per-10-minute lead limits. Production fails closed if the credentials are absent, while manual entry stays available. |
+| Parsing model | **Gemini 2.5 Flash** | Used *only* for the optional plain-English → structured workload parse. Flash-class latency and price fit the ≤ $0.005/request budget with a 15 s timeout and 800-token cap. Output is Zod-validated and hallucinations fall back to manual entry, so the model is never on the critical path for the cost numbers. |
+| Email | **Resend** | Transactional email for the report link with a verified sender. Simple HTTP API, gated on `RESEND_API_KEY`, and send failures are logged rather than fatal so email never blocks report creation. |
+
+Supporting choices: **Tailwind + shadcn/Radix** for the compact dashboard and accessible form controls, **Recharts** for the levers bar chart, and **Vitest** for the deterministic engine and schema tests.
+
+## Scaling to 10,000 reports/day
+
+At ~10,000 reports/day the write path (`POST /api/reports`) and the read path (`/r/[slug]` plus its metadata/OG image) dominate load. Four concrete changes, in priority order:
+
+1. **Cache/CDN + ISR for `/r/[slug]`.** The share page is currently dynamic and issues a Prisma read per request (and `generateMetadata` issues another). Wrap the public report read in a cache keyed by `slug` (`unstable_cache`/`cacheLife`) and serve the page with a long `revalidate` window or a CDN `stale-while-revalidate` policy: a report is immutable once created, and only the lead-unlock fields ever change. Bust the entry only on the unlock `PATCH`. Fold `generateMetadata` and `opengraph-image` onto the same cached read so metadata and image generation stop costing an extra query per request.
+2. **Async queue for Resend and price alerts.** Move the outbound Resend send (and all future price-drop-alert delivery) off the request path into a queue/worker — Upstash QStash or a Postgres job table consumed with `SELECT ... FOR UPDATE SKIP LOCKED`. `POST /api/reports` writes the row, enqueues a job, and returns the `slug` immediately; the worker retries with backoff. Email latency or an outage then stops affecting request latency and success rate.
+3. **DB indexing and read replicas.** Keep the unique index on `slug` (the read key) and the index on `email`; add indexes as new access patterns appear (e.g. `priceDropAlertEnabled`, `createdAt` for alert scans). Route the read-heavy report/metadata queries to a Supabase read replica while writes stay on the primary, and keep app traffic on the pooled connection URL with a bounded pool.
+4. **Precomputed pricing snapshots.** Today the engine recomputes against the in-code `MODEL_CATALOG` on every render, so a future price edit would silently change old reports' figures. Persist an immutable pricing snapshot per report — the catalog version identifier plus the already-stored recommendation/summary JSON — so reads render stored numbers without re-running the engine and every audit stays reproducible.
+
+Each route handler is already stateless and horizontally scalable, and per-IP limits are shared through Upstash rather than process memory, so the remaining work is caching, queueing, and read/write splitting rather than re-architecting.

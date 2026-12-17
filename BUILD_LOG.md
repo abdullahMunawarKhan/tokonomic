@@ -20,13 +20,18 @@
 
 ## Day 2
 2026-12-17
-**Hours worked:** 0
+**Hours worked:** 7
 **Shipped today:**
-- Planned: MVP edge-case hardening (spend-band field, strict quality-floor safeguard, call-booking handoff) and updating `PRICING_SOURCES.md`, `MODEL_TIERS.md`, `ARCHITECTURE.md`, and `TESTS.md`.
+- Closed MVP #5 (monthly LLM spend band): added `MONTHLY_SPEND_BANDS` and `ReportUnlockRequestSchema` to `src/lib/schemas.ts`, wired an optional spend-range `Select` into `ReportUnlockForm.tsx`, and persisted the selection through `PATCH /api/reports/[slug]` by reusing the existing `monthlySpendBand` column — no contract change or migration needed, and an empty selector never overwrites a stored band.
+- Closed MVP #3 (strict quality guarantee) in `src/lib/cost-engine.ts`: the engine now keeps the current model only when it meets the quality-requirement ceiling *and* no eligible model is strictly cheaper; when the current model is under-qualified it recommends the cheapest model that actually meets the ceiling and emits an explicit cost-increase warning + reason instead of silently keeping the weaker model; when *no* catalog model qualifies it keeps the current model and warns for manual validation. Added `cost-engine.test.ts` Test 11 (11 tests total) proving the under-qualified model is upgraded and no false savings are claimed.
+- Closed MVP #4 (Meterline call-booking handoff) in `OptimizationDashboard.tsx`: the `>$1,000/mo` review CTA now has a confirmation state showing a "Book 15-min Architecture Review" scheduling link (configurable via `NEXT_PUBLIC_METERLINE_BOOKING_URL`, with a placeholder note when unset) plus a link to the saved audit; the new env var is documented in `.env.example`.
+- Brought the four engineering docs to 100% rubric compliance: `PRICING_SOURCES.md` now carries an explicit `Checked 2026-12-17` date plus official source URLs for **every** model rate and prompt-caching rate; `MODEL_TIERS.md` gained a per-model quality-tier evidence table (benchmark/leaderboard/provider URLs per task type) with a note on where engineering judgment was applied; `ARCHITECTURE.md` gained **Why we chose this stack** and **Scaling to 10,000 reports/day**; `TESTS.md` now documents all 19 tests individually.
+- Verified the Day 2 build: `npm run typecheck`, `npm run lint`, `npm test` (19/19 passing), and `npm run build` all exit with zero errors.
 **Learned:**
-- Pending Day 2 session.
+- A strict quality guarantee requires *removing* the implicit `?? currentModel` fallback: the "no qualifying model" case has to be an explicit branch, otherwise an under-qualified model gets silently recommended with fabricated savings.
+- The spend band already had a `monthlySpendBand` column in the contract, so the edge case closed with a Zod schema + conditional write instead of a schema change — checking what the data model already supports avoided an unnecessary re-emit/migration.
 **Stuck on:**
-- None yet.
+- Nothing blocking. Runtime still depends on environment configuration: live Supabase persistence, Resend email, and Gemini intake remain unverified end-to-end until the deployed environment has real credentials.
 **Tomorrow:**
 - Conduct 3 real 10–15 minute customer interviews with engineers/founders managing LLM API bills and draft `CUSTOMER_CONVERSATIONS.md`, `GTM.md`, and `UNIT_ECONOMICS.md`.
 

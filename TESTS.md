@@ -1,6 +1,8 @@
 # Tests and CI
 
-## Running tests locally
+Every test in the suite is documented individually below: the file it lives in, its exact `it(...)` name, and what it covers. All of them run with the same command.
+
+## Running tests
 
 Install dependencies with `npm ci`, then run:
 
@@ -14,28 +16,61 @@ The `test` script in `package.json` invokes `vitest run`. The equivalent direct 
 npx vitest run
 ```
 
-The suite includes ten tests in [`src/lib/__tests__/cost-engine.test.ts`](src/lib/__tests__/cost-engine.test.ts), three API-schema tests in [`src/lib/__tests__/api-schemas.test.ts`](src/lib/__tests__/api-schemas.test.ts), one model catalog coverage test in [`src/lib/__tests__/models.test.ts`](src/lib/__tests__/models.test.ts), and four rate-limit tests in [`src/lib/__tests__/rate-limit.test.ts`](src/lib/__tests__/rate-limit.test.ts), for 18 tests.
+Current inventory: **19 tests across 4 files** — 11 in [`src/lib/__tests__/cost-engine.test.ts`](src/lib/__tests__/cost-engine.test.ts), 3 in [`src/lib/__tests__/api-schemas.test.ts`](src/lib/__tests__/api-schemas.test.ts), 1 in [`src/lib/__tests__/models.test.ts`](src/lib/__tests__/models.test.ts), and 4 in [`src/lib/__tests__/rate-limit.test.ts`](src/lib/__tests__/rate-limit.test.ts).
 
-## Rate-limit tests
+## `src/lib/__tests__/cost-engine.test.ts` (11 tests)
 
-The rate-limit tests cover the in-memory local-development fallback: ten parser and lead requests per IP per ten minutes, the 900-request daily parser reservation budget (900 × $0.005 = $4.50 estimated, below the assignment's $5/day ceiling), and fail-closed behavior for production lead capture when shared Redis is not configured. The Redis-backed production limits use Upstash's atomic rate-limit scripts; these unit tests do not connect to a live Upstash instance.
+Describe block **“Toknomic Deterministic Cost Engine”** — run with `npm test`:
 
-## What the ten cost-engine tests verify
+| # | Test name (`it(...)`) | What it covers |
+|---|---|---|
+| 1 | `1. calculates exact baseline monthly spend from published per-1M token prices` | Baseline math: 100,000 requests at 1,000 input / 500 output tokens on `gpt-6.3-astra` = $800 input + $2,000 output = $2,800. |
+| 2 | `2. recommends cheapest model meeting quality tier without violating frontier constraint` | Capability-constrained recommendation: frontier `agentic_multistep` selects `deepseek-v4-pro` (cheapest frontier-capable) with positive downgrade savings. |
+| 3 | `3. prevents double-counting: caching is calculated on the NEW downgraded model, not the expensive old model` | Anti-double-counting proof: 100% repeated prefix on `meta-llama/llama-4-scout` ($0.11 / $0.055 per 1M, 75% efficiency) yields $41.25 caching savings over 1B input tokens and leaves downgrade savings unchanged. |
+| 4 | `4. lever savings sum cleanly to total monthly savings without exceeding current spend` | Lever conservation: downgrade + caching + batch + routing + Meterline equal monthly savings, optimized spend ≥ 0, annual = 12 × monthly. |
+| 5 | `5. applies 0 batch discount and surfaces warning when recommended model lacks Batch API` | Zero-discount model with 100% batchable traffic keeps batch savings at $0 and emits a warning. |
+| 6 | `6. handles already-optimal model honestly without negative downgrade savings` | Already-optimal `meta-llama/llama-4-scout` stays selected with downgrade savings of exactly $0. |
+| 7 | `7. aggregates multi-line workloads accurately` | Two-line aggregation: both lines returned and current spend equals the sum of the lines' current costs. |
+| 11 | `11. upgrades to the cheapest qualifying model and flags the cost increase instead of silently keeping an under-qualified model` | Strict quality guarantee: a small model (`gpt-6-luna`) that misses a `must_stay_frontier` `agentic_multistep` bar is upgraded to `deepseek-v4-pro`, downgrade is $0, a “does not meet” warning and cost-increase reason are emitted, and no savings are claimed. |
 
-1. **Exact baseline spend** — calculates the monthly cost from 100,000 requests at 1,000 input and 500 output tokens on `gpt-6.3-astra`: $800 input plus $2,000 output, totaling $2,800.
-2. **Capability-constrained recommendation** — for frontier-quality `agentic_multistep`, recommends `deepseek-v4-pro`, the cheapest candidate in the catalog marked frontier-capable for that task, and verifies positive downgrade savings.
-3. **Caching after downgrade (anti-double-counting proof)** — compares a no-cache case with a 100%-repeated-prefix case. The recommendation is `meta-llama/llama-4-scout`; its input/cache prices of $0.11/$0.055 per million and 75% efficiency yield $41.25 caching savings over 1 billion input tokens. It also checks that caching does not alter the separately computed downgrade savings. This proves caching is calculated using the *new recommended model's* prices, not by counting the original-model savings again.
-4. **Lever conservation** — checks that downgrade + caching + batch + routing + Meterline savings sum to monthly savings; optimized spend is nonnegative; and annual savings equal 12 times monthly savings.
-5. **Unsupported batch discount** — uses a model with a zero configured batch discount and 100% batchable traffic. Batch savings remain $0 and a warning is included.
-6. **Already-optimal model** — confirms `meta-llama/llama-4-scout` stays selected for the cheapest classification workload and downgrade savings are $0 rather than negative.
-7. **Multiple workload aggregation** — verifies that two workload lines are both returned and current monthly spend equals the sum of their individual current costs.
-8. **Valid intake payload** — accepts a valid workload with a canonical model ID and inferred-field tags.
-9. **Hallucinated model rejection** — rejects an unknown model ID (`gpt-99-ultra-fake`) so the parser can take its invalid-output/manual-review path.
-10. **Abuse and percentage guards** — rejects prefix/batch percentages outside 0–100 and rejects a 1,501-character plain-English prompt, exceeding the 1,500-character limit.
+Describe block **“Toknomic Zod Schema Validation (LLM Output & Abuse Guards)”** — same file, run with `npm test`:
 
-## Model catalog coverage test
+| # | Test name (`it(...)`) | What it covers |
+|---|---|---|
+| 8 | `8. accepts valid structured LLM intake output with inferred field tags` | `WorkloadIntakeResponseSchema` accepts a valid workload with a canonical model ID and `inferredFields` tags. |
+| 9 | `9. rejects hallucinated model IDs from LLM output so fallback triggers cleanly` | Rejects an unknown model ID (`gpt-99-ultra-fake`) so the parser takes its invalid-output / manual-entry path. |
+| 10 | `10. rejects out-of-bounds percentages and oversized prompt-stuffing inputs` | Rejects prefix/batch percentages outside 0–100 and a 1,501-character plain-English prompt (over the 1,500-char cap). |
 
-- **Six providers, three tiers each** — confirms OpenAI, Anthropic, Google, Mistral, DeepSeek, and Groq each have flagship, mid, and small models.
+## `src/lib/__tests__/api-schemas.test.ts` (3 tests)
+
+Describe block **“API request schemas”** — run with `npm test`:
+
+| Test name (`it(...)`) | What it covers |
+|---|---|
+| `accepts canonical AI workload output without an ID and defaults inferred fields` | `LLMParseOutputSchema` accepts workloads without an `id` and defaults `inferredFields` to `[]`. |
+| `rejects AI output using unsupported task and quality aliases` | Rejects non-canonical aliases (`summarization_chat`, `balanced`). |
+| `treats a blank optional lead email as absent and defaults alert preferences` | `CreateReportRequestSchema` coerces `workEmail: ''` to `undefined` and defaults `priceDropAlertEnabled` to `false`. |
+
+## `src/lib/__tests__/models.test.ts` (1 test)
+
+Describe block **“model catalog coverage”** — run with `npm test`:
+
+| Test name (`it(...)`) | What it covers |
+|---|---|
+| `includes flagship, mid, and small models for all six providers` | Confirms OpenAI, Anthropic, Google, Mistral, DeepSeek, and Groq each have flagship, mid, and small catalog entries. |
+
+## `src/lib/__tests__/rate-limit.test.ts` (4 tests)
+
+Describe block **“API rate limits”** — the in-memory local-development fallback, run with `npm test`:
+
+| Test name (`it(...)`) | What it covers |
+|---|---|
+| `limits local parser requests to ten per IP in ten minutes` | `checkParseIpRateLimit` allows 10 requests per IP then returns `ip_rate_limit`. |
+| `caps local parser reservations at the 4.50-dollar daily request budget` | `reserveParseDailyBudget` allows 900 reservations (900 × $0.005 = $4.50, below the $5/day ceiling) then returns `daily_budget_cap`. |
+| `limits local report and lead requests to ten per IP in ten minutes` | `checkLeadRateLimit` allows 10 requests per IP then returns `ip_rate_limit`. |
+| `fails closed for lead capture in production without shared Redis` | In `production` with Redis unset, `checkLeadRateLimit` returns `rate_limit_unavailable`. |
+
+The Redis-backed production limits use Upstash's atomic rate-limit scripts; these unit tests do not connect to a live Upstash instance.
 
 ## Continuous integration
 
