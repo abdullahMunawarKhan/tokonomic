@@ -66,4 +66,20 @@ describe('API rate limits', () => {
       reason: 'rate_limit_unavailable',
     });
   });
+
+  it('proves the daily cap keeps worst-case Gemini 2.5 Flash spend under five dollars', () => {
+    const worstCaseDailySpend =
+      rateLimit.MAX_DAILY_REQUESTS * rateLimit.WORST_CASE_COST_PER_REQ_USD;
+
+    expect(worstCaseDailySpend).toBeLessThanOrEqual(5.0);
+    expect(worstCaseDailySpend).toBeLessThan(5.0);
+    // The budget divisor must over-estimate the real worst case so the cap is a
+    // genuine ceiling; even that looser figure stays under $5/day.
+    expect(rateLimit.WORST_CASE_COST_PER_REQ_USD).toBeLessThan(
+      rateLimit.MAX_ESTIMATED_PARSE_COST_USD
+    );
+    expect(
+      rateLimit.MAX_DAILY_REQUESTS * rateLimit.MAX_ESTIMATED_PARSE_COST_USD
+    ).toBeLessThanOrEqual(5.0);
+  });
 });

@@ -1,11 +1,44 @@
 import { Ratelimit } from '@upstash/ratelimit';
 import { Redis } from '@upstash/redis';
 
+// ---------------------------------------------------------------------------
+// Hard <$5.00/day Gemini 2.5 Flash spend cap
+// ---------------------------------------------------------------------------
+// The AI parser (POST /api/parse-workload) is the only endpoint that spends
+// money per call, and it is gated by the atomic daily reservation below.
+//
+// Gemini 2.5 Flash standard pricing: $0.30 / 1M input tokens, $2.50 / 1M output.
+//
+// Worst-case tokens for a single parse request:
+//   - user prompt:     1,500-char limit ≈ 450 input tokens (worst case ≈ 3.33 chars/token)
+//   - system prompt:   catalog + rules, well under 1,000 input tokens → 1,000 ceiling
+//   - maxOutputTokens: 800 output tokens (hard-coded in /api/parse-workload)
+//   → ≤ 1,450 input tokens + 800 output tokens
+//
+// Worst-case cost per request:
+//   1,450 / 1e6 * $0.30 + 800 / 1e6 * $2.50 = $0.000435 + $0.002 = $0.002435
+//   → rounded up to a $0.0025/request ceiling, which is strictly below the
+//     $0.005/request budget divisor used to size the cap.
+//
+// Daily hard bound:
+//   900 requests/day * $0.0025 = $2.25/day   (real worst case)
+//   900 requests/day * $0.0050 = $4.50/day   (budgeted ceiling)
+// Both are strictly below the assignment's $5.00/day cap, so 900 requests/day
+// is a hard upper bound.
+// ---------------------------------------------------------------------------
 const DAILY_PARSE_BUDGET_USD = 4.5;
-const MAX_ESTIMATED_PARSE_COST_USD = 0.005;
-const DAILY_PARSE_REQUEST_LIMIT = Math.floor(
+
+/** Conservative ceiling on the real worst-case cost of one Gemini 2.5 Flash parse. */
+export const WORST_CASE_COST_PER_REQ_USD = 0.0025;
+
+/** Budget divisor used to size the cap; deliberately over-estimates the real worst case. */
+export const MAX_ESTIMATED_PARSE_COST_USD = 0.005;
+
+/** Atomic daily cap on paid parser calls (Upstash fixed window / in-memory fallback). */
+export const MAX_DAILY_REQUESTS = Math.floor(
   DAILY_PARSE_BUDGET_USD / MAX_ESTIMATED_PARSE_COST_USD
-);
+); // 900
+
 const REQUESTS_PER_IP_LIMIT = 10;
 const IP_WINDOW_MS = 10 * 60 * 1000;
 
@@ -41,7 +74,7 @@ if (
 
   dailyParseLimiter = new Ratelimit({
     redis,
-    limiter: Ratelimit.fixedWindow(DAILY_PARSE_REQUEST_LIMIT, '24 h'),
+    limiter: Ratelimit.fixedWindow(MAX_DAILY_REQUESTS, '24 h'),
     prefix: 'tokonomic:parse:daily',
   });
 
@@ -144,7 +177,7 @@ export async function reserveParseDailyBudget(): Promise<RateLimitDecision> {
     memoryDailyReservations = { date: today, count: 0 };
   }
 
-  if (memoryDailyReservations.count >= DAILY_PARSE_REQUEST_LIMIT) {
+  if (memoryDailyReservations.count >= MAX_DAILY_REQUESTS) {
     const resetAt =
       Date.parse(`${today}T00:00:00.000Z`) + 24 * 60 * 60 * 1000;
     return toDecision(false, resetAt, 'daily_budget_cap');

@@ -105,7 +105,7 @@ export async function POST(req: NextRequest) {
         const resend = new Resend(process.env.RESEND_API_KEY);
         const appUrl =
           process.env.NEXT_PUBLIC_APP_URL || 'http://localhost:3000';
-        await resend.emails.send({
+        const { error: emailError } = await resend.emails.send({
           from:
             process.env.RESEND_FROM_EMAIL ||
             'Toknomic by Meterline <onboarding@resend.dev>',
@@ -122,6 +122,18 @@ export async function POST(req: NextRequest) {
             <p><a href="${appUrl}/r/${report.slug}">Open your full interactive audit & implementation brief &rarr;</a></p>
           `,
         });
+
+        // The Resend sandbox sender (onboarding@resend.dev) can only deliver to
+        // the account owner's own address, so a live lead with any other email is
+        // rejected. The SDK surfaces this in the response `error` field rather
+        // than throwing, so log it as a warning and still return success — the
+        // report is already saved and unlocked in the database.
+        if (emailError) {
+          console.warn(
+            `Resend rejected the audit email to ${workEmail}; the report is still saved and unlocked:`,
+            emailError
+          );
+        }
       } catch (error) {
         console.error('Failed to send audit report email:', error);
       }
