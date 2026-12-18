@@ -38,15 +38,19 @@
 
 ## Day 3
 2026-12-18
-**Hours worked:** 0
+**Hours worked:** _<fill in exact hours before committing>_
 **Shipped today:**
-- Planned: Customer discovery interviews (`CUSTOMER_CONVERSATIONS.md`), go-to-market plan (`GTM.md`), and unit economics model (`UNIT_ECONOMICS.md`).
+- **Deployment:** Shipped Toknomic to production on Vercel at `https://tokonomic.vercel.app`, connected to the `main` branch so every push auto-deploys.
+- **Infrastructure & env setup:** Provisioned Upstash Redis (`toknomic`, Mumbai `ap-south-1`, free tier) for serverless per-IP rate limiting and the atomic daily Gemini spend cap; configured the production environment variables in Vercel — `DATABASE_URL`, `DIRECT_URL`, `UPSTASH_REDIS_REST_URL`, `UPSTASH_REDIS_REST_TOKEN`, `GEMINI_API_KEY`, `RESEND_API_KEY`, and `NEXT_PUBLIC_APP_URL`.
+- **Email & fallback:** Switched transactional email to the Resend sandbox sender (`onboarding@resend.dev`) because `*.vercel.app` DNS cannot be domain-verified; hardened `POST /api/reports` so that when Resend rejects a delivery to a non-verified recipient it logs a warning and still returns success, keeping the report saved and the playbook unlocked in the database/UI instead of surfacing an HTTP 500.
+- **Hardening & verification:** Fixed `.gitignore` to `*.pdf` so the assignment PDF is correctly ignored; documented the Gemini 2.5 Flash worst-case `<$5.00/day` spend-cap proof (worst-case token math comment + exported `MAX_DAILY_REQUESTS` / `WORST_CASE_COST_PER_REQ_USD` constants in `src/lib/rate-limit.ts`) and added a `rate-limit.test.ts` assertion proving `MAX_DAILY_REQUESTS × WORST_CASE_COST_PER_REQ_USD ≤ $5.00`; `typecheck`, `lint`, and `test` all pass.
 **Learned:**
-- Pending Day 3 session.
+- The Resend SDK reports sandbox rejections in the response `error` field rather than throwing, so an unverified recipient would have been silently swallowed by the surrounding try/catch — inspecting the returned `error` is what makes the fallback observable while keeping the unlock atomic.
+- Sizing the daily cap from a conservative per-request budget (`$0.005`) instead of the measured worst case (`$0.0025`) leaves headroom: the cap still holds even if real per-request cost doubles.
 **Stuck on:**
-- None yet.
+- `*.vercel.app` DNS cannot be verified with Resend, so sandbox email delivery is limited to the account owner until a custom domain is added; non-owner leads fall back to the in-app saved-audit link.
 **Tomorrow:**
-- Write `LANDING_COPY.md`, `METRICS.md`, and `PROMPTS.md`, polish landing page visuals, and deploy live to Vercel.
+- Write `LANDING_COPY.md`, `METRICS.md`, and `PROMPTS.md`, polish the landing page visuals, and re-verify the live deployment paths end-to-end.
 
 ## Day 4
 2026-12-19

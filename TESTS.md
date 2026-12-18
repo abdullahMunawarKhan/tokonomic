@@ -16,7 +16,7 @@ The `test` script in `package.json` invokes `vitest run`. The equivalent direct 
 npx vitest run
 ```
 
-Current inventory: **19 tests across 4 files** — 11 in [`src/lib/__tests__/cost-engine.test.ts`](src/lib/__tests__/cost-engine.test.ts), 3 in [`src/lib/__tests__/api-schemas.test.ts`](src/lib/__tests__/api-schemas.test.ts), 1 in [`src/lib/__tests__/models.test.ts`](src/lib/__tests__/models.test.ts), and 4 in [`src/lib/__tests__/rate-limit.test.ts`](src/lib/__tests__/rate-limit.test.ts).
+Current inventory: **20 tests across 4 files** — 11 in [`src/lib/__tests__/cost-engine.test.ts`](src/lib/__tests__/cost-engine.test.ts), 3 in [`src/lib/__tests__/api-schemas.test.ts`](src/lib/__tests__/api-schemas.test.ts), 1 in [`src/lib/__tests__/models.test.ts`](src/lib/__tests__/models.test.ts), and 5 in [`src/lib/__tests__/rate-limit.test.ts`](src/lib/__tests__/rate-limit.test.ts).
 
 ## `src/lib/__tests__/cost-engine.test.ts` (11 tests)
 
@@ -59,7 +59,7 @@ Describe block **“model catalog coverage”** — run with `npm test`:
 |---|---|
 | `includes flagship, mid, and small models for all six providers` | Confirms OpenAI, Anthropic, Google, Mistral, DeepSeek, and Groq each have flagship, mid, and small catalog entries. |
 
-## `src/lib/__tests__/rate-limit.test.ts` (4 tests)
+## `src/lib/__tests__/rate-limit.test.ts` (5 tests)
 
 Describe block **“API rate limits”** — the in-memory local-development fallback, run with `npm test`:
 
@@ -69,6 +69,7 @@ Describe block **“API rate limits”** — the in-memory local-development fal
 | `caps local parser reservations at the 4.50-dollar daily request budget` | `reserveParseDailyBudget` allows 900 reservations (900 × $0.005 = $4.50, below the $5/day ceiling) then returns `daily_budget_cap`. |
 | `limits local report and lead requests to ten per IP in ten minutes` | `checkLeadRateLimit` allows 10 requests per IP then returns `ip_rate_limit`. |
 | `fails closed for lead capture in production without shared Redis` | In `production` with Redis unset, `checkLeadRateLimit` returns `rate_limit_unavailable`. |
+| `proves the daily cap keeps worst-case Gemini 2.5 Flash spend under five dollars` | Asserts `MAX_DAILY_REQUESTS × WORST_CASE_COST_PER_REQ_USD ≤ $5.00` (and strictly `< $5.00`), that the real worst-case rate `($0.0025)` is below the `$0.005` budget divisor, and that even `900 × $0.005 = $4.50` stays under the cap. |
 
 The Redis-backed production limits use Upstash's atomic rate-limit scripts; these unit tests do not connect to a live Upstash instance.
 
