@@ -1,6 +1,6 @@
 'use client';
 
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import {
   Sparkles,
   Plus,
@@ -8,6 +8,8 @@ import {
   Loader2,
   AlertTriangle,
   CheckCircle2,
+  ChevronLeft,
+  ChevronRight,
   SlidersHorizontal,
 } from 'lucide-react';
 import {
@@ -95,12 +97,34 @@ const MODELS_BY_PROVIDER = MODEL_CATALOG.reduce<Record<string, ModelSpec[]>>(
   {}
 );
 
+// Rotating color tones so each workload pipeline stands out at a glance.
+const WORKLOAD_CARD_TONES = [
+  {
+    card: 'bg-emerald-50/45 border-emerald-200 border-t-emerald-500',
+    dot: 'bg-emerald-500',
+  },
+  {
+    card: 'bg-indigo-50/45 border-indigo-200 border-t-indigo-500',
+    dot: 'bg-indigo-500',
+  },
+  {
+    card: 'bg-amber-50/45 border-amber-200 border-t-amber-500',
+    dot: 'bg-amber-500',
+  },
+  {
+    card: 'bg-sky-50/45 border-sky-200 border-t-sky-500',
+    dot: 'bg-sky-500',
+  },
+] as const;
+
 export function WorkloadIntake({ workloads, onChange }: WorkloadIntakeProps) {
   const [activeTab, setActiveTab] = useState<'ai' | 'manual'>('ai');
   const [description, setDescription] = useState(SAMPLE_PRESETS[0].text);
   const [isParsing, setIsParsing] = useState(false);
   const [parseError, setParseError] = useState<string | null>(null);
+  const [hasAttemptedParse, setHasAttemptedParse] = useState(false);
   const [confidenceNotes, setConfidenceNotes] = useState<string | null>(null);
+  const workloadScrollRef = useRef<HTMLDivElement>(null);
 
   async function handleAiParse() {
     if (description.trim().length < 10) {
@@ -108,6 +132,7 @@ export function WorkloadIntake({ workloads, onChange }: WorkloadIntakeProps) {
       return;
     }
 
+    setHasAttemptedParse(true);
     setIsParsing(true);
     setParseError(null);
     setConfidenceNotes(null);
@@ -188,6 +213,19 @@ export function WorkloadIntake({ workloads, onChange }: WorkloadIntakeProps) {
       inferredFields: [],
     };
     onChange([...workloads, newLine]);
+    // Slide the freshly added card into view once the DOM has committed it.
+    window.requestAnimationFrame(() => {
+      const node = workloadScrollRef.current;
+      if (node) {
+        node.scrollTo({ left: node.scrollWidth, behavior: 'smooth' });
+      }
+    });
+  }
+
+  function scrollWorkloads(direction: -1 | 1) {
+    const node = workloadScrollRef.current;
+    if (!node) return;
+    node.scrollBy({ left: direction * node.clientWidth * 0.85, behavior: 'smooth' });
   }
 
   function removeLine(id: string) {
@@ -200,7 +238,7 @@ export function WorkloadIntake({ workloads, onChange }: WorkloadIntakeProps) {
     return (
       <Badge
         variant="outline"
-        className="ml-1.5 border-amber-500/40 bg-amber-500/10 px-1.5 py-0 text-[10px] font-medium text-amber-600 dark:text-amber-400"
+        className="ml-1.5 border-amber-500/40 bg-amber-500/10 px-1.5 py-0 text-xs font-medium text-amber-600 dark:text-amber-400"
       >
         Estimated
       </Badge>
@@ -208,13 +246,13 @@ export function WorkloadIntake({ workloads, onChange }: WorkloadIntakeProps) {
   }
 
   return (
-    <Card className="border-slate-200/80 shadow-sm dark:border-slate-800">
+    <Card className="border border-slate-200 bg-slate-50/80 shadow-sm">
       <CardHeader className="pb-3">
         <div className="flex flex-wrap items-center justify-between gap-2">
-          <CardTitle className="text-lg font-semibold tracking-tight">
+          <CardTitle className="text-xl font-semibold tracking-tight">
             1. Define Your LLM Workloads
           </CardTitle>
-          <Badge variant="secondary" className="font-mono text-xs">
+          <Badge variant="secondary" className="font-mono text-sm">
             {workloads.length} {workloads.length === 1 ? 'Pipeline' : 'Pipelines'} Active
           </Badge>
         </div>
@@ -227,11 +265,11 @@ export function WorkloadIntake({ workloads, onChange }: WorkloadIntakeProps) {
         >
           <TabsList className="grid w-full grid-cols-2">
             <TabsTrigger value="ai" className="gap-1.5">
-              <Sparkles className="h-3.5 w-3.5" />
+              <Sparkles className="h-4 w-4" />
               Describe in Plain English
             </TabsTrigger>
             <TabsTrigger value="manual" className="gap-1.5">
-              <SlidersHorizontal className="h-3.5 w-3.5" />
+              <SlidersHorizontal className="h-4 w-4" />
               Structured Builder ({workloads.length})
             </TabsTrigger>
           </TabsList>
@@ -240,10 +278,10 @@ export function WorkloadIntake({ workloads, onChange }: WorkloadIntakeProps) {
           <TabsContent value="ai" className="mt-4 space-y-4">
             <div className="space-y-2">
               <div className="flex items-center justify-between">
-                <Label htmlFor="nl-workload" className="text-sm font-medium">
+                <Label htmlFor="nl-workload" className="text-base font-medium">
                   Paste stack details, monthly request volumes, or rough token estimates
                 </Label>
-                <span className="font-mono text-xs text-muted-foreground">
+                <span className="font-mono text-sm text-muted-foreground">
                   {description.length} / 1,500
                 </span>
               </div>
@@ -254,13 +292,13 @@ export function WorkloadIntake({ workloads, onChange }: WorkloadIntakeProps) {
                 value={description}
                 onChange={(e) => setDescription(e.target.value)}
                 placeholder="e.g., 1M support tickets/mo on GPT-6.3 Astra, ~2k input tokens with an 800-token system prompt..."
-                className="w-full rounded-md border border-input bg-background px-3 py-2 text-sm shadow-xs placeholder:text-muted-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                className="w-full rounded-md border border-input bg-background px-3 py-2 text-base shadow-xs placeholder:text-muted-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
               />
             </div>
 
             {/* One-Click Presets */}
             <div className="space-y-1.5">
-              <p className="text-xs font-medium text-muted-foreground">
+              <p className="text-sm font-medium text-muted-foreground">
                 Quick-fill sample workloads:
               </p>
               <div className="flex flex-wrap gap-2">
@@ -270,7 +308,7 @@ export function WorkloadIntake({ workloads, onChange }: WorkloadIntakeProps) {
                     type="button"
                     variant="outline"
                     size="sm"
-                    className="h-7 text-xs"
+                    className="h-9 text-sm"
                     onClick={() => {
                       setDescription(preset.text);
                       setParseError(null);
@@ -304,17 +342,17 @@ export function WorkloadIntake({ workloads, onChange }: WorkloadIntakeProps) {
 
           {/* TAB 2: STRUCTURED WORKLOAD BUILDER */}
           <TabsContent value="manual" className="mt-4 space-y-4">
-            {parseError && (
+            {hasAttemptedParse && parseError && (
               <Alert variant="destructive">
                 <AlertTriangle className="h-4 w-4" />
-                <AlertDescription className="text-xs">{parseError}</AlertDescription>
+                <AlertDescription className="text-sm">{parseError}</AlertDescription>
               </Alert>
             )}
 
             {confidenceNotes && (
               <Alert className="border-emerald-500/30 bg-emerald-500/5">
                 <CheckCircle2 className="h-4 w-4 text-emerald-600" />
-                <AlertDescription className="text-xs text-foreground">
+                <AlertDescription className="text-sm text-foreground">
                   <strong>AI Extraction Note:</strong> {confidenceNotes} Fields marked{' '}
                   <span className="font-semibold text-amber-600">Estimated</span> were
                   inferred—adjust any slider or number below.
@@ -322,21 +360,56 @@ export function WorkloadIntake({ workloads, onChange }: WorkloadIntakeProps) {
               </Alert>
             )}
 
-            <div className="space-y-4">
+            {workloads.length > 1 && (
+              <div className="flex items-center justify-end gap-2">
+                <span className="text-sm text-muted-foreground">Scroll pipelines</span>
+                <div className="flex items-center gap-1">
+                  <Button
+                    type="button"
+                    variant="outline"
+                    size="icon"
+                    className="h-8 w-8"
+                    onClick={() => scrollWorkloads(-1)}
+                    aria-label="Scroll workloads left"
+                  >
+                    <ChevronLeft className="h-4 w-4" />
+                  </Button>
+                  <Button
+                    type="button"
+                    variant="outline"
+                    size="icon"
+                    className="h-8 w-8"
+                    onClick={() => scrollWorkloads(1)}
+                    aria-label="Scroll workloads right"
+                  >
+                    <ChevronRight className="h-4 w-4" />
+                  </Button>
+                </div>
+              </div>
+            )}
+
+            <div
+              ref={workloadScrollRef}
+              className="workload-scroll flex min-w-0 flex-row snap-x snap-mandatory gap-4 overflow-x-auto scroll-smooth pb-3"
+            >
               {workloads.map((line, index) => (
                 <div
                   key={line.id}
-                  className="space-y-3 rounded-lg border border-border bg-muted/20 p-4"
+                  className={`w-[360px] shrink-0 snap-start space-y-3 rounded-lg border border-t-4 p-4 shadow-sm transition-shadow hover:shadow-md sm:w-[420px] ${WORKLOAD_CARD_TONES[index % WORKLOAD_CARD_TONES.length].card}`}
                 >
                   <div className="flex items-center justify-between gap-2">
                     <div className="flex-1">
-                      <Label className="text-xs text-muted-foreground">
+                      <Label className="flex items-center gap-1.5 text-sm text-muted-foreground">
+                        <span
+                          aria-hidden
+                          className={`h-2 w-2 rounded-full ${WORKLOAD_CARD_TONES[index % WORKLOAD_CARD_TONES.length].dot}`}
+                        />
                         Workload #{index + 1} Name
                       </Label>
                       <Input
                         value={line.label}
                         onChange={(e) => updateLine(line.id, 'label', e.target.value)}
-                        className="mt-1 h-8 font-medium"
+                        className="mt-1 h-10 border-slate-200 bg-white font-medium"
                       />
                     </div>
                     <Button
@@ -345,7 +418,7 @@ export function WorkloadIntake({ workloads, onChange }: WorkloadIntakeProps) {
                       size="icon"
                       disabled={workloads.length <= 1}
                       onClick={() => removeLine(line.id)}
-                      className="mt-5 h-8 w-8 text-muted-foreground hover:text-destructive"
+                      className="mt-5 h-9 w-9 text-muted-foreground hover:text-destructive"
                       title="Remove workload"
                     >
                       <Trash2 className="h-4 w-4" />
@@ -353,9 +426,9 @@ export function WorkloadIntake({ workloads, onChange }: WorkloadIntakeProps) {
                   </div>
 
                   {/* Model & Task Row */}
-                  <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-                    <div>
-                      <Label className="text-xs">
+                  <div className="grid w-full grid-cols-1 gap-3 sm:grid-cols-2">
+                    <div className="min-w-0">
+                      <Label className="text-sm">
                         Current Model
                         {renderEstimatedBadge(line, 'modelId')}
                       </Label>
@@ -367,7 +440,7 @@ export function WorkloadIntake({ workloads, onChange }: WorkloadIntakeProps) {
                           }
                         }}
                       >
-                        <SelectTrigger className="mt-1 h-9 text-xs">
+                        <SelectTrigger className="mt-1 h-10 w-full min-w-0 border-slate-200 bg-white text-sm">
                           <SelectValue placeholder="Select model" />
                         </SelectTrigger>
                         <SelectContent>
@@ -376,7 +449,7 @@ export function WorkloadIntake({ workloads, onChange }: WorkloadIntakeProps) {
                               <SelectGroup key={provider}>
                                 <SelectLabel>{provider}</SelectLabel>
                                 {models.map((m) => (
-                                  <SelectItem key={m.id} value={m.id} className="text-xs">
+                                  <SelectItem key={m.id} value={m.id} className="text-sm">
                                     {m.name} (${m.inputPer1M}/${m.outputPer1M})
                                   </SelectItem>
                                 ))}
@@ -387,8 +460,8 @@ export function WorkloadIntake({ workloads, onChange }: WorkloadIntakeProps) {
                       </Select>
                     </div>
 
-                    <div>
-                      <Label className="text-xs">
+                    <div className="min-w-0">
+                      <Label className="text-sm">
                         Task Type
                         {renderEstimatedBadge(line, 'taskType')}
                       </Label>
@@ -401,12 +474,12 @@ export function WorkloadIntake({ workloads, onChange }: WorkloadIntakeProps) {
                           }
                         }}
                       >
-                        <SelectTrigger className="mt-1 h-9 text-xs">
+                        <SelectTrigger className="mt-1 h-10 w-full min-w-0 border-slate-200 bg-white text-sm">
                           <SelectValue />
                         </SelectTrigger>
                         <SelectContent>
                           {Object.entries(TASK_TYPE_LABELS).map(([key, label]) => (
-                            <SelectItem key={key} value={key} className="text-xs">
+                            <SelectItem key={key} value={key} className="text-sm">
                               {label}
                             </SelectItem>
                           ))}
@@ -416,8 +489,8 @@ export function WorkloadIntake({ workloads, onChange }: WorkloadIntakeProps) {
                   </div>
 
                   {/* Quality Guardrail */}
-                  <div>
-                    <Label className="text-xs">
+                  <div className="min-w-0">
+                    <Label className="text-sm">
                       Quality Guardrail
                       {renderEstimatedBadge(line, 'qualityRequirement')}
                     </Label>
@@ -430,12 +503,12 @@ export function WorkloadIntake({ workloads, onChange }: WorkloadIntakeProps) {
                         }
                       }}
                     >
-                      <SelectTrigger className="mt-1 h-9 text-xs">
+                      <SelectTrigger className="mt-1 h-10 w-full min-w-0 border-slate-200 bg-white text-sm">
                         <SelectValue />
                       </SelectTrigger>
                       <SelectContent>
                         {Object.entries(QUALITY_LABELS).map(([key, label]) => (
-                          <SelectItem key={key} value={key} className="text-xs">
+                          <SelectItem key={key} value={key} className="text-sm">
                             {label}
                           </SelectItem>
                         ))}
@@ -444,9 +517,9 @@ export function WorkloadIntake({ workloads, onChange }: WorkloadIntakeProps) {
                   </div>
 
                   {/* Volume & Tokens Row */}
-                  <div className="grid grid-cols-3 gap-2">
+                  <div className="grid w-full grid-cols-3 gap-2">
                     <div>
-                      <Label className="text-xs">
+                      <Label className="text-sm">
                         Requests / Mo
                         {renderEstimatedBadge(line, 'requestsPerMonth')}
                       </Label>
@@ -461,11 +534,11 @@ export function WorkloadIntake({ workloads, onChange }: WorkloadIntakeProps) {
                             Math.max(1, Number(e.target.value) || 0)
                           )
                         }
-                        className="mt-1 h-8 font-mono text-xs"
+                        className="mt-1 h-10 border-slate-200 bg-white font-mono text-sm"
                       />
                     </div>
                     <div>
-                      <Label className="text-xs">
+                      <Label className="text-sm">
                         Input Tokens
                         {renderEstimatedBadge(line, 'avgInputTokens')}
                       </Label>
@@ -480,11 +553,11 @@ export function WorkloadIntake({ workloads, onChange }: WorkloadIntakeProps) {
                             Math.max(1, Number(e.target.value) || 0)
                           )
                         }
-                        className="mt-1 h-8 font-mono text-xs"
+                        className="mt-1 h-10 border-slate-200 bg-white font-mono text-sm"
                       />
                     </div>
                     <div>
-                      <Label className="text-xs">
+                      <Label className="text-sm">
                         Output Tokens
                         {renderEstimatedBadge(line, 'avgOutputTokens')}
                       </Label>
@@ -499,20 +572,20 @@ export function WorkloadIntake({ workloads, onChange }: WorkloadIntakeProps) {
                             Math.max(1, Number(e.target.value) || 0)
                           )
                         }
-                        className="mt-1 h-8 font-mono text-xs"
+                        className="mt-1 h-10 border-slate-200 bg-white font-mono text-sm"
                       />
                     </div>
                   </div>
 
                   {/* Caching & Batch Percentages */}
-                  <div className="grid grid-cols-2 gap-3 pt-1">
+                  <div className="grid w-full grid-cols-2 gap-3 pt-1">
                     <div>
                       <div className="flex items-center justify-between">
-                        <Label className="text-xs">
+                        <Label className="text-sm">
                           Repeated Prefix %
                           {renderEstimatedBadge(line, 'repeatedPrefixPct')}
                         </Label>
-                        <span className="font-mono text-xs font-medium">
+                        <span className="font-mono text-sm font-medium">
                           {line.repeatedPrefixPct}%
                         </span>
                       </div>
@@ -529,17 +602,17 @@ export function WorkloadIntake({ workloads, onChange }: WorkloadIntakeProps) {
                             Number(e.target.value)
                           )
                         }
-                        className="mt-1.5 h-1.5 w-full cursor-pointer accent-emerald-600"
+                        className="mt-1.5 h-2 w-full cursor-pointer accent-emerald-600"
                       />
                     </div>
 
                     <div>
                       <div className="flex items-center justify-between">
-                        <Label className="text-xs">
+                        <Label className="text-sm">
                           Async Batchable %
                           {renderEstimatedBadge(line, 'batchablePct')}
                         </Label>
-                        <span className="font-mono text-xs font-medium">
+                        <span className="font-mono text-sm font-medium">
                           {line.batchablePct}%
                         </span>
                       </div>
@@ -552,7 +625,7 @@ export function WorkloadIntake({ workloads, onChange }: WorkloadIntakeProps) {
                         onChange={(e) =>
                           updateLine(line.id, 'batchablePct', Number(e.target.value))
                         }
-                        className="mt-1.5 h-1.5 w-full cursor-pointer accent-emerald-600"
+                        className="mt-1.5 h-2 w-full cursor-pointer accent-emerald-600"
                       />
                     </div>
                   </div>

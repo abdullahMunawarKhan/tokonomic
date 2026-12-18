@@ -181,52 +181,52 @@ export function OptimizationDashboard({
   }
 
   return (
-    <div className="space-y-4">
-      <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
+    <div className="min-w-0 space-y-4">
+      <div className="grid grid-cols-2 gap-4 lg:grid-cols-4">
         <Card>
-          <CardContent className="pt-4">
-            <p className="text-xs text-muted-foreground">Current monthly spend</p>
-            <p className="mt-1 font-mono text-xl font-semibold">
+          <CardContent className="pt-5">
+            <p className="text-sm text-muted-foreground">Current monthly spend</p>
+            <p className="mt-1 font-mono text-2xl font-semibold">
               {formatUsd(summary.currentMonthlySpend)}
             </p>
           </CardContent>
         </Card>
         <Card>
-          <CardContent className="pt-4">
-            <p className="text-xs text-muted-foreground">Optimized monthly spend</p>
-            <p className="mt-1 font-mono text-xl font-semibold">
+          <CardContent className="pt-5">
+            <p className="text-sm text-muted-foreground">Optimized monthly spend</p>
+            <p className="mt-1 font-mono text-2xl font-semibold">
               {formatUsd(summary.optimizedMonthlySpend)}
             </p>
           </CardContent>
         </Card>
         <Card className="border-emerald-500/40 bg-emerald-500/5">
-          <CardContent className="pt-4">
-            <p className="text-xs text-muted-foreground">Estimated monthly savings</p>
-            <p className="mt-1 font-mono text-xl font-semibold text-emerald-600">
+          <CardContent className="pt-5">
+            <p className="text-sm text-muted-foreground">Estimated monthly savings</p>
+            <p className="mt-1 font-mono text-2xl font-semibold text-emerald-600">
               {formatUsd(summary.monthlySavings)}
             </p>
           </CardContent>
         </Card>
         <Card>
-          <CardContent className="pt-4">
-            <p className="text-xs text-muted-foreground">Annualized savings</p>
-            <p className="mt-1 font-mono text-xl font-semibold">
+          <CardContent className="pt-5">
+            <p className="text-sm text-muted-foreground">Annualized savings</p>
+            <p className="mt-1 font-mono text-2xl font-semibold">
               {formatUsd(summary.annualSavings)}
             </p>
-            <p className="text-xs text-muted-foreground">
+            <p className="text-sm text-muted-foreground">
               {summary.savingsPercent.toFixed(1)}% of current spend
             </p>
           </CardContent>
         </Card>
       </div>
 
-      <Card>
+      <Card className="min-w-0">
         <CardHeader>
           <CardTitle>Monthly savings by optimization lever</CardTitle>
         </CardHeader>
-        <CardContent className="space-y-4">
+        <CardContent className="min-w-0 space-y-4">
           <div
-            className="h-[280px] w-full"
+            className="h-[340px] w-full min-w-0 overflow-hidden"
             role="img"
             aria-label="Bar chart showing monthly savings in US dollars for each optimization lever"
           >
@@ -244,7 +244,7 @@ export function OptimizationDashboard({
                 <XAxis
                   type="number"
                   tickFormatter={(value) => formatUsd(Number(value))}
-                  tick={{ fill: 'currentColor', fontSize: 11 }}
+                  tick={{ fill: 'currentColor', fontSize: 12 }}
                   axisLine={{ stroke: 'currentColor', strokeOpacity: 0.25 }}
                   tickLine={false}
                   label={{
@@ -256,8 +256,8 @@ export function OptimizationDashboard({
                 <YAxis
                   type="category"
                   dataKey="label"
-                  width={150}
-                  tick={{ fill: 'currentColor', fontSize: 11 }}
+                  width={165}
+                  tick={{ fill: 'currentColor', fontSize: 12 }}
                   axisLine={false}
                   tickLine={false}
                 />
@@ -280,10 +280,10 @@ export function OptimizationDashboard({
             {leverChartData?.map(({ label, savings }) => (
               <div
                 key={label}
-                className="flex items-center justify-between gap-4 text-sm"
+                className="flex items-start justify-between gap-4 text-base"
               >
-                <span className="text-muted-foreground">{label}</span>
-                <span className="font-mono">{formatUsd(savings)}</span>
+                <span className="min-w-0 break-words text-muted-foreground">{label}</span>
+                <span className="shrink-0 font-mono">{formatUsd(savings)}</span>
               </div>
             ))}
           </div>
@@ -296,7 +296,7 @@ export function OptimizationDashboard({
             <div className="flex flex-wrap items-start justify-between gap-2">
               <div>
                 <CardTitle>{line.label}</CardTitle>
-                <p className="mt-1 text-xs text-muted-foreground">
+                <p className="mt-1 text-sm text-muted-foreground">
                   {line.currentModel.name} → {line.recommendedModel.name}
                 </p>
               </div>
@@ -304,8 +304,8 @@ export function OptimizationDashboard({
             </div>
           </CardHeader>
           <CardContent className="space-y-3">
-            <p className="text-sm text-muted-foreground">{line.reason}</p>
-            <div className="grid grid-cols-2 gap-2 text-sm">
+            <p className="text-base text-muted-foreground">{line.reason}</p>
+            <div className="grid grid-cols-2 gap-2 text-base">
               <span className="text-muted-foreground">Current</span>
               <span className="text-right font-mono">
                 {formatUsd(line.currentMonthlyCost)} / mo
@@ -316,7 +316,7 @@ export function OptimizationDashboard({
               </span>
             </div>
             {line.warnings.length > 0 && (
-              <ul className="list-inside list-disc space-y-1 text-xs text-amber-700 dark:text-amber-400">
+              <ul className="list-inside list-disc space-y-1 text-sm text-amber-700 dark:text-amber-400">
                 {line.warnings.map((warning) => (
                   <li key={warning}>{warning}</li>
                 ))}
@@ -324,7 +324,7 @@ export function OptimizationDashboard({
             )}
             {line.topThreeOptions.length > 0 && (
               <div className="border-t pt-3">
-                <p className="mb-2 text-xs font-medium">
+                <p className="mb-2 text-sm font-medium">
                   Top eligible model options
                 </p>
                 <ul className="space-y-1.5">
@@ -333,7 +333,7 @@ export function OptimizationDashboard({
                       key={option.model.id}
                       className="rounded-md bg-muted/40 p-2"
                     >
-                      <div className="flex flex-wrap justify-between gap-2 text-xs">
+                      <div className="flex flex-wrap justify-between gap-2 text-sm">
                         <span>
                           {option.model.name}
                           <span className="ml-1 text-muted-foreground">
@@ -344,7 +344,7 @@ export function OptimizationDashboard({
                           {formatUsd(option.estimatedMonthlyCost)} / mo
                         </span>
                       </div>
-                      <p className="mt-1 text-xs text-muted-foreground">
+                      <p className="mt-1 text-sm text-muted-foreground">
                         {option.tradeoff}
                       </p>
                     </li>
@@ -362,7 +362,7 @@ export function OptimizationDashboard({
             <CardTitle>Significant savings: request a Meterline review</CardTitle>
           </CardHeader>
           <CardContent className="space-y-3">
-            <p className="text-sm">
+            <p className="text-base">
               This workload is estimated to save {formatUsd(summary.monthlySavings)} per
               month. The estimate includes {formatUsd(summary.leverTotals.meterlineDiscount)} per
               month from Meterline&apos;s assumed 20% committed-use discount; actual
@@ -370,7 +370,7 @@ export function OptimizationDashboard({
             </p>
             {meterlineSavedSlug ? (
               <div className="space-y-3 rounded-md border border-emerald-500/40 bg-background/60 p-3">
-                <p className="flex items-center gap-2 text-sm font-medium text-emerald-700 dark:text-emerald-400">
+                <p className="flex items-center gap-2 text-base font-medium text-emerald-700 dark:text-emerald-400">
                   <CheckCircle2 className="h-4 w-4" />
                   Your Meterline review request is confirmed.
                 </p>
@@ -386,7 +386,7 @@ export function OptimizationDashboard({
                     </a>
                   </Button>
                 ) : (
-                  <p className="text-xs text-muted-foreground">
+                  <p className="text-sm text-muted-foreground">
                     We&apos;ll follow up with a scheduling link shortly. Set{' '}
                     <code>NEXT_PUBLIC_METERLINE_BOOKING_URL</code> to offer instant
                     15-min architecture-review booking.
@@ -400,7 +400,7 @@ export function OptimizationDashboard({
               </div>
             ) : (
               <form onSubmit={handleMeterlineSubmit} className="space-y-2">
-                <label htmlFor="meterline-work-email" className="text-sm font-medium">
+                <label htmlFor="meterline-work-email" className="text-base font-medium">
                   Work email
                 </label>
                 <input
@@ -410,10 +410,10 @@ export function OptimizationDashboard({
                   required
                   value={workEmail}
                   onChange={(event) => setWorkEmail(event.target.value)}
-                  className="h-10 w-full rounded-md border border-input bg-background px-3 text-sm"
+                  className="h-11 w-full rounded-md border border-input bg-background px-3 text-base"
                   placeholder="you@company.com"
                 />
-                <Button type="submit" className="w-full" disabled={isSaving}>
+                <Button type="submit" className="h-11 w-full text-base" disabled={isSaving}>
                   {isSaving ? (
                     <Loader2 className="mr-2 h-4 w-4 animate-spin" />
                   ) : (
@@ -433,18 +433,18 @@ export function OptimizationDashboard({
             <CardTitle>An honest read on this workload</CardTitle>
           </CardHeader>
           <CardContent className="space-y-3">
-            <p className="text-sm">
+            <p className="text-base">
               {isAlreadyOptimal
                 ? 'Your workloads already use their recommended models, so there is no model downgrade to push.'
                 : `The estimated savings are ${formatUsd(summary.monthlySavings)} per month, so a sales call may not be worthwhile.`}
             </p>
-            <p className="text-sm text-muted-foreground">
+            <p className="text-base text-muted-foreground">
               Save your audit with a work email to register a price-drop-alert
               preference. The preference is stored with the audit; automated
               price monitoring and alert delivery are not active yet.
             </p>
             <form onSubmit={handleLeadSubmit} className="space-y-2">
-              <label htmlFor="price-alert-work-email" className="text-sm font-medium">
+              <label htmlFor="price-alert-work-email" className="text-base font-medium">
                 Work email
               </label>
               <input
@@ -454,10 +454,10 @@ export function OptimizationDashboard({
                 required
                 value={workEmail}
                 onChange={(event) => setWorkEmail(event.target.value)}
-                className="h-10 w-full rounded-md border border-input bg-background px-3 text-sm"
+                className="h-11 w-full rounded-md border border-input bg-background px-3 text-base"
                 placeholder="you@company.com"
               />
-              <Button type="submit" className="w-full" disabled={isSaving}>
+              <Button type="submit" className="h-11 w-full text-base" disabled={isSaving}>
                 {isSaving ? (
                   <Loader2 className="mr-2 h-4 w-4 animate-spin" />
                 ) : (
@@ -473,7 +473,7 @@ export function OptimizationDashboard({
       <div className="space-y-2">
         <Button
           type="button"
-          className="w-full bg-emerald-600 text-white hover:bg-emerald-700"
+          className="h-12 w-full bg-emerald-600 text-base text-white hover:bg-emerald-700"
           onClick={() => void saveReport()}
           disabled={isSaving}
         >
