@@ -38,25 +38,29 @@
 
 ## Day 3
 2026-12-18
-**Hours worked:** _<fill in exact hours before committing>_
+**Hours worked:** 2
+**Commits:** `6e6dea5` feat: redesign landing page with 3D hero, 5-lever showcase, and horizontal workload builder · `527149b` fix: prove </day Gemini spend cap and harden Resend sandbox fallback · `80a5374` docs: add PROMPTS.md and update Day 3 BUILD_LOG, ARCHITECTURE, and TESTS; all pushed to `main`.
 **Shipped today:**
-- **Deployment:** Shipped Toknomic to production on Vercel at `https://tokonomic.vercel.app`, connected to the `main` branch so every push auto-deploys.
-- **Infrastructure & env setup:** Provisioned Upstash Redis (`toknomic`, Mumbai `ap-south-1`, free tier) for serverless per-IP rate limiting and the atomic daily Gemini spend cap; configured the production environment variables in Vercel — `DATABASE_URL`, `DIRECT_URL`, `UPSTASH_REDIS_REST_URL`, `UPSTASH_REDIS_REST_TOKEN`, `GEMINI_API_KEY`, `RESEND_API_KEY`, and `NEXT_PUBLIC_APP_URL`.
+- **Deployment:** Shipped Toknomic to production on Vercel at `https://tokonomic.vercel.app`, connected to the `main` branch so every push auto-deploys; confirmed the production build succeeds.
+- **Infrastructure & live integrations:** Provisioned Upstash Redis (`toknomic`, Mumbai `ap-south-1`, free tier) for serverless per-IP rate limiting and the atomic daily Gemini spend cap; added a live `GEMINI_API_KEY` so the plain-English parser runs end-to-end against the real 2.5 Flash endpoint; monitored Supabase Postgres health and resolved the minor issues found; configured the production environment variables in Vercel — `DATABASE_URL`, `DIRECT_URL`, `UPSTASH_REDIS_REST_URL`, `UPSTASH_REDIS_REST_TOKEN`, `GEMINI_API_KEY`, `RESEND_API_KEY`, and `NEXT_PUBLIC_APP_URL`.
 - **Email & fallback:** Switched transactional email to the Resend sandbox sender (`onboarding@resend.dev`) because `*.vercel.app` DNS cannot be domain-verified; hardened `POST /api/reports` so that when Resend rejects a delivery to a non-verified recipient it logs a warning and still returns success, keeping the report saved and the playbook unlocked in the database/UI instead of surfacing an HTTP 500.
-- **Hardening & verification:** Fixed `.gitignore` to `*.pdf` so the assignment PDF is correctly ignored; documented the Gemini 2.5 Flash worst-case `<$5.00/day` spend-cap proof (worst-case token math comment + exported `MAX_DAILY_REQUESTS` / `WORST_CASE_COST_PER_REQ_USD` constants in `src/lib/rate-limit.ts`) and added a `rate-limit.test.ts` assertion proving `MAX_DAILY_REQUESTS × WORST_CASE_COST_PER_REQ_USD ≤ $5.00`; `typecheck`, `lint`, and `test` all pass.
+- **Landing page UI/UX rebuild:** Replaced the generic home screen with a crisp, Product Hunt-ready landing page (`src/app/page.tsx` + `src/components/landing/`): sticky glassmorphic nav, a pure-CSS 3D hero (perspective/`preserve-3d`, **no WebGL** so the bundle stays small for the Lighthouse ≥85 target) hardened into an **LLM FinOps & AI Routing control center** — ambient dot-grid background, 6-provider routing strip, animated flagship→engine→optimized flow pulse, a pure-SVG dual-line "Spend vs. Throughput" chart (`$40.8k → $11.4k`, −72%) with a 3-stat KPI strip — plus `How It Works`, `5-Lever Engine`, and `Providers` sections. Reworked `#live-audit` into two stacked full-width bands (a horizontal snap-scrolling workload builder with auto-scroll + chevrons over color-coded cards, above the results dashboard), fixed the results-chart clipping, and gated the parse-error banner behind `hasAttemptedParse` so users never see a false error on first load. Fixed the root typography bug in `globals.css` (`--font-sans` was self-referential, so headings silently fell back to the browser serif) and wired Geist / JetBrains Mono for dollar amounts, percentages, and model IDs.
+- **Hardening, docs & verification:** Fixed `.gitignore` to `*.pdf` so the assignment PDF is correctly ignored; documented the Gemini 2.5 Flash worst-case `<$5.00/day` spend-cap proof (worst-case token math comment + exported `MAX_DAILY_REQUESTS` / `WORST_CASE_COST_PER_REQ_USD` constants in `src/lib/rate-limit.ts`) and added a `rate-limit.test.ts` assertion proving `MAX_DAILY_REQUESTS × WORST_CASE_COST_PER_REQ_USD ≤ $5.00`; added `PROMPTS.md` (verbatim system prompt, call config, output schema + Zod contract, rationale, and failed iterations) and refreshed `ARCHITECTURE.md` and `TESTS.md`; `typecheck`, `lint`, and `test` (20/20) all pass.
 **Learned:**
 - The Resend SDK reports sandbox rejections in the response `error` field rather than throwing, so an unverified recipient would have been silently swallowed by the surrounding try/catch — inspecting the returned `error` is what makes the fallback observable while keeping the unlock atomic.
 - Sizing the daily cap from a conservative per-request budget (`$0.005`) instead of the measured worst case (`$0.0025`) leaves headroom: the cap still holds even if real per-request cost doubles.
+- The serif-heading glitch was a self-referential CSS variable (`--font-sans: var(--font-sans)` resolves to nothing and falls back to the browser serif), not a font-loading failure — reading the *resolved* variable, rather than re-checking the `next/font` setup, is what exposed it.
+- A convincing 3D hero does not need Three.js: CSS `perspective` + `transform-style: preserve-3d` + a pointer-driven `rotateX/rotateY` delivers the depth effect with zero added dependencies.
 **Stuck on:**
 - `*.vercel.app` DNS cannot be verified with Resend, so sandbox email delivery is limited to the account owner until a custom domain is added; non-owner leads fall back to the in-app saved-audit link.
 **Tomorrow:**
-- Write `LANDING_COPY.md`, `METRICS.md`, and `PROMPTS.md`, polish the landing page visuals, and re-verify the live deployment paths end-to-end.
+- Write `LANDING_COPY.md` and `METRICS.md`, run the mobile Lighthouse audit (Performance ≥85), and re-verify the live Supabase / Resend / Gemini / Open Graph paths end-to-end on the deployed URL.
 
 ## Day 4
 2026-12-19
 **Hours worked:** 0
 **Shipped today:**
-- Planned: Conversion copy (`LANDING_COPY.md`), product metrics (`METRICS.md`), prompt documentation (`PROMPTS.md`), landing page polish, and Vercel production deployment.
+- Planned: Conversion copy (`LANDING_COPY.md`), product metrics (`METRICS.md`), and the remaining landing-page polish.
 **Learned:**
 - Pending Day 4 session.
 **Stuck on:**
