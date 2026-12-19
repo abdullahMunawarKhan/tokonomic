@@ -58,15 +58,23 @@
 
 ## Day 4
 2026-12-19
-**Hours worked:** 0
+**Hours worked:** 4
+**Commits:** None yet — `GTM.md`, `UNIT_ECONOMICS.md`, `METRICS.md`, `LANDING_COPY.md`, and the `submission_progress_tracker.md` re-audit are uncommitted working-tree changes as of this entry.
 **Shipped today:**
-- Planned: Conversion copy (`LANDING_COPY.md`), product metrics (`METRICS.md`), and the remaining landing-page polish.
+- **Market research & positioning:** Researched the LLM cost-management / FinOps landscape and buyer profiles, then grounded every claim in the real product — the free self-serve audit, the 5-lever deterministic engine (downgrade → cache → batch → route → Meterline committed use), the 6-provider / 18-model catalog, privacy-stripped `/r/[slug]` reports, and the `>$1,000/mo` review vs. `<$50/mo` price-alert split — and used that research to write the four required entrepreneurial docs.
+- **`GTM.md`:** Wrote all six required sections — ICP (10–100 engineers spending `$3,000–$50,000+/month` on OpenAI/Anthropic/Gemini with no FinOps engineer, plus explicit disqualifiers); trigger events (a bill spike after launch/PMF/flagship-model switch, or CFO/board margin pressure before a fundraise); three acquisition channels (the shareable `/r/[slug]` viral loop, Show HN / r/LocalLLaMA / r/SaaS / LinkedIn 5-lever teardowns, and outbound to leads whose pricing pages and job posts mention OpenAI/Anthropic); a week-by-week 30-day launch plan (seed 25 audits + Show HN → Product Hunt → anonymized benchmark report → double down); the Meterline-only channel (existing committed-use capacity and volume-discount relationships plus an active AI-billing base embed the audit as a free pre-sales step → zero cold CAC); and Week-1 metrics (60 audits, 20 saved shares, 10 unlocks / 4 with a `>$1K/mo` band, 2 booked reviews).
+- **`UNIT_ECONOMICS.md`:** Documented an internally consistent funnel (100 audits → 35 email unlocks → 12 qualified `>$1K/mo` leads → 4 booked reviews → 1 paid customer) at a blended **$1,200/mo ACV = $14,400 ARR** (≈ $400/mo platform fee + ≈ $800/mo committed-use margin on a ~$10K/mo bill); LTV math (`$1,200 × 0.80 × 33 ≈ $31,680`), `$1,800–$2,400` blended CAC, **LTV:CAC ≈ 13.2:1–17.6:1** (plus an 8.8:1 downside at 70% margin / 4% churn); payback `≈ 2.5 months` (1.9–3.1 range); and the path to $1M ARR (**≈ 70 customers → 7,000 audits → 2,450 unlocks → 840 qualified leads → 280 reviews**, i.e. ~292 audits/mo and ~3 new customers/mo).
+- **`METRICS.md`:** Defined the North Star — **Monthly Qualified Audits with `>$1,000/mo` Estimated Savings** — with a rationale that ties user value to Meterline revenue and rejects vanity metrics (including "audits run"); three input metrics (audit completion rate, lead unlock & `monthlySpendBand` capture rate, high-intent booking rate); a lightweight first instrumentation plan hanging off existing routes (`audit_computed`, `report_saved` via `/api/reports`, `report_viewed` on `/r/[slug]`, `lead_unlocked` via `PATCH /api/reports/[slug]`, and `cta_clicked` with a `meterline_review` vs. `price_alert` variant) with no SDK that would threaten the Lighthouse ≥85 budget; and a falsifiable pivot threshold (after 200 audits, `<5%` of `>$1K/mo` leads booking a review or `<15%` of report visitors unlocking → pivot from self-serve calculator to proxy/SDK done-for-you ingestion).
+- **`LANDING_COPY.md`:** Locked the conversion copy against the live Day 3 landing page — headline and subheadline mirrored verbatim from `HeroSection.tsx`, primary CTA **Run Free Live Audit →** with secondary **See How It Works**, and threshold-based post-audit CTAs (`>$1,000/mo` → **Book 15-min Architecture Review**; `<$50/mo` → **Price-Drop Alert Signup**) — plus three explicitly labeled **`[Mocked / Illustrative Example]`** audit snapshots (support copilot `$40,800/mo → $11,420/mo (−72%)`, legal classifier ≈ −61%, coding assistant ≈ −48%) and five buyer FAQs (downgrade quality, double-counting, `/r/[slug]` privacy, price provenance, and post-audit implementation help).
+- **Readiness re-audit:** Updated `submission_progress_tracker.md` from **50% → 59%** overall, moving the Entrepreneurial pillar from **0% → 80%** (4 of 5 docs done) and recomputing the weighted score, so the remaining gap is concentrated in `README.md`, `RETRO.md`, and the live end-to-end verification.
 **Learned:**
-- Pending Day 4 session.
+- Unit economics only survives review when the funnel, the ACV split, and the ARR target are derived from the *same* assumptions — computing LTV:CAC and the path to $1M ARR from one shared funnel (rather than two independently rounded stories) is what keeps the numbers defensible.
+- The anti-double-counting design (sequential levers priced on the post-downgrade model) is the single most credible differentiator, so it earns the most prominent slot in both the landing copy and the GTM teardown angle rather than being buried in the FAQ.
+- Illustrative audit snapshots must be labeled as mocked up front; an unlabeled `−72%` number invites reviewers to assume a fabricated customer claim, which would undermine the whole submission.
 **Stuck on:**
-- None yet.
+- Nothing blocking. The four docs are complete but uncommitted, and the unit-economics and metrics targets are still assumptions — they can only be validated once real audit traffic exists.
 **Tomorrow:**
-- Verify live Supabase Postgres writes, Resend email delivery, Gemini intake, and dynamic OG image previews on the deployed URL, and run mobile Lighthouse audits.
+- Commit the four entrepreneurial docs, then run end-to-end production QA on the deployed URL (live Supabase Postgres writes, Resend email delivery, Gemini intake, and dynamic OG image previews) plus a mobile Lighthouse audit (Performance ≥85).
 
 ## Day 5
 2026-12-20
