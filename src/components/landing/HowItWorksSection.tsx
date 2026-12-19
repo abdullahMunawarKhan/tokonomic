@@ -1,4 +1,5 @@
 import { Layers, Share2, SlidersHorizontal } from 'lucide-react';
+import { AiOrchestrationOrbit } from '@/components/ui/ai-orchestration-orbit';
 
 const STEPS = [
   {
@@ -70,6 +71,31 @@ export function HowItWorksSection({ id = 'how-it-works' }: HowItWorksSectionProp
               </div>
             );
           })}
+        </div>
+
+        {/* Dark orbit showcase — how the 6 providers, 5 levers, and outputs connect */}
+        <div className="relative mt-14 overflow-hidden rounded-3xl border border-emerald-500/20 bg-[#0d1514] px-6 py-12 sm:px-10 sm:py-14">
+          <div
+            aria-hidden
+            className="pointer-events-none absolute -top-24 left-1/2 h-72 w-72 -translate-x-1/2 rounded-full bg-emerald-500/20 blur-[110px]"
+          />
+          <div className="relative">
+            <div className="mx-auto max-w-2xl text-center">
+              <p className="text-sm font-semibold uppercase tracking-wide text-emerald-400">
+                Orchestration
+              </p>
+              <h3 className="mt-2 text-2xl font-bold tracking-tight text-white sm:text-3xl">
+                One engine, 6 providers, 5 levers
+              </h3>
+              <p className="mt-3 text-sm leading-relaxed text-slate-300">
+                Hover or focus any node to trace how Toknomic routes a workload from plain
+                English to a shared, privacy-stripped audit.
+              </p>
+            </div>
+            <div className="mt-10">
+              <AiOrchestrationOrbit />
+            </div>
+          </div>
         </div>
       </div>
     </section>

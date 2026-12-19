@@ -157,3 +157,39 @@
 .workload-scroll::-webkit-scrollbar-thumb:hover {
   background-color: oklch(0.696 0.17 162.48);
 }
+
+/* AiOrchestrationOrbit: pure-CSS rotation for the orbit satellites.
+   transform-only so it stays off the main thread; disabled when the visitor
+   asks for reduced motion. */
+@keyframes aio-spin {
+  from {
+    transform: rotate(0deg);
+  }
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+@keyframes aio-spin-reverse {
+  from {
+    transform: rotate(0deg);
+  }
+  to {
+    transform: rotate(-360deg);
+  }
+}
+
+.aio-spin {
+  animation: aio-spin 72s linear infinite;
+}
+
+.aio-spin-slow {
+  animation: aio-spin-reverse 120s linear infinite;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .aio-spin,
+  .aio-spin-slow {
+    animation: none;
+  }
+}
