@@ -1,17 +1,54 @@
 'use client';
 
+import dynamic from 'next/dynamic';
 import { useState, useSyncExternalStore } from 'react';
 import {
   WorkloadIntakeResponseSchema,
   type WorkloadLineInput,
 } from '@/lib/schemas';
-import { WorkloadIntake } from '@/components/WorkloadIntake';
-import { OptimizationDashboard } from '@/components/OptimizationDashboard';
 import { NavBar } from '@/components/landing/NavBar';
 import { HeroSection } from '@/components/landing/HeroSection';
-import { HowItWorksSection } from '@/components/landing/HowItWorksSection';
-import { FiveLeversShowcase } from '@/components/landing/FiveLeversShowcase';
-import { ProvidersSection } from '@/components/landing/ProvidersSection';
+
+/**
+ * Below-the-fold sections are code-split out of the route's initial client
+ * bundle so their JavaScript (lucide icons, the cost engine, and Recharts) is
+ * not parsed or executed during the first hydration pass.
+ *
+ * `ssr: true` keeps them server-rendered, so SEO, layout, and first paint are
+ * unchanged — only the client JS moves to a lazily fetched chunk.
+ */
+const HowItWorksSection = dynamic(
+  () =>
+    import('@/components/landing/HowItWorksSection').then(
+      (mod) => mod.HowItWorksSection
+    ),
+  { ssr: true }
+);
+const FiveLeversShowcase = dynamic(
+  () =>
+    import('@/components/landing/FiveLeversShowcase').then(
+      (mod) => mod.FiveLeversShowcase
+    ),
+  { ssr: true }
+);
+const ProvidersSection = dynamic(
+  () =>
+    import('@/components/landing/ProvidersSection').then(
+      (mod) => mod.ProvidersSection
+    ),
+  { ssr: true }
+);
+const WorkloadIntake = dynamic(
+  () => import('@/components/WorkloadIntake').then((mod) => mod.WorkloadIntake),
+  { ssr: true }
+);
+const OptimizationDashboard = dynamic(
+  () =>
+    import('@/components/OptimizationDashboard').then(
+      (mod) => mod.OptimizationDashboard
+    ),
+  { ssr: true }
+);
 
 const INITIAL_WORKLOADS: WorkloadLineInput[] = [
   {
