@@ -11,12 +11,19 @@ Toknomic is a deterministic LLM cost-optimization engine and shareable audit too
 
 ## Screenshots & Demo
 
-> *Add your live screenshots to `public/screenshots/` and replace the demo link below once recorded.*
+![Toknomic landing page — 3D hero, 6-provider routing strip, and the Spend vs. Throughput chart](public/screenshots/hero-bg.png)
 
-- **Demo Video (Loom / YouTube):** `[Add 60–90s walkthrough link here]`
-- **Landing Page & 3D Hero:** `![Landing Page](public/screenshots/01-hero.png)`
-- **Interactive Workload Builder & Waterfall Dashboard:** `![Dashboard](public/screenshots/02-dashboard.png)`
-- **Shareable Public Audit Report (`/r/[slug]`):** `![Public Report](public/screenshots/03-public-report.png)`
+**Landing Page & 3D Hero** — pure-CSS 3D hero with the 6-provider routing strip and the live Spend vs. Throughput chart (`$40.8k → $11.4k`, `−72%`).
+
+![Toknomic 5-lever cost engine orbit — 6 providers orbiting the deterministic engine](public/screenshots/5-layer.png)
+
+**5-Lever Engine & Orchestration** — the 6 providers orbit the deterministic engine, with the five levers (Downgrade · Prompt Cache · Batch Routing · Model Route · Committed Use) applied sequentially on the remaining spend.
+
+![Toknomic live interactive audit — structured builder with multiple workload lines and per-line sliders](public/screenshots/demo.png)
+
+**Live Interactive Audit** — the `#live-audit` builder runs several workload lines side by side, with the plain-English parser, quick-fill presets, and per-line sliders for volume, tokens, repeated prefix, and async batch share.
+
+**Demo Video (Loom / YouTube):** `https://drive.google.com/drive/folders/1MYzzW53qKoQyQrLqCLR6TF__A-Bfhvrd?usp=sharing`
 
 ---
 
