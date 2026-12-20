@@ -82,15 +82,22 @@
 
 ## Day 5
 2026-12-20
-**Hours worked:** 0
+**Hours worked:** 2
+**Commits:** `f40531a` feat(ui): enhance AiOrchestrationOrbit and update dependencies (`package.json`, `package-lock.json`, `ai-orchestration-orbit.tsx`) · `3ed5266` docs: add screenshots, `CUSTOMER_CONVERSATIONS.md`, `USER_INTERVIEWS.md`, and update `README.md` (3 PNGs + three docs); both pushed to `main`.
 **Shipped today:**
-- Planned: End-to-end production QA on Vercel, mobile Lighthouse audit (Performance ≥85, Accessibility ≥90, Best Practices ≥90), 3+ product screenshots, and demo walkthrough video.
+- **Product screenshots wired into `README.md`:** Captured three real product screenshots into `public/screenshots/` — `hero-bg.png` (landing page: 3D hero, 6-provider routing strip, and the Spend vs. Throughput chart `$40.8k → $11.4k`, `−72%`), `5-layer.png` (the 5-lever engine / orchestration orbit), and `demo.png` (the live interactive `#live-audit` builder with multiple workload lines) — and replaced the placeholder image links in the “Screenshots & Demo” section with inline images and captions, plus a real demo walkthrough link (Google Drive folder). This closes the last `README.md` gap and the Pillar 4 screenshot check in one pass.
+- **`CUSTOMER_CONVERSATIONS.md`:** Wrote the customer-discovery doc (433 words) around a single honest interview — Interview 1 with **Abdullah Munawar Khan** (Founder, CertifyGen, 600+ users), transparently labeled **`[Internal / Dogfooding]`** because it is a self-audit against a real production stack (Gemini + Resend + Supabase + Cloudinary + Maps). Captured three direct quotes (subscription-pricing pressure from third-party API costs, the quality-vs-cost trade-off on automatic event creation, and the demand for a per-provider breakdown with interdependence explained) and three product changes they drove: the **quality-floor guardrail** in `cost-engine.ts`, **multi-workload modeling** in `WorkloadIntake.tsx`, and the **adjacent-SaaS-API roadmap** insight. The doc states plainly that **1 of the 3 target interviews** was completed pre-submission (matching the “I talked to 1 or 2” honesty option) with a post-submission discovery plan for the other two.
+- **`USER_INTERVIEWS.md`:** Added a second file holding the same interview content under an alternate name, so reviewers looking for “user interviews” find it directly.
+- **UI/UX enhancement attempt (scroll animation):** Tried integrating an Aceternity-style `ContainerScroll` scroll animation (`framer-motion` + a new `src/components/ui/container-scroll-animation.tsx`) around the orbit showcase to add scroll-linked motion. On review it produced a real regression — the component’s fixed-height, `overflow-hidden` card clipped the square orbit and scaled/rotated it with scroll — so the effect was **reverted**: the wrapper and the component file were removed and the orbit was restored to its original static dark panel at permanent full size. The only retained UI fix is `min-h-[4.5rem]` on the orbit caption in `ai-orchestration-orbit.tsx`, which stops the caption from reflowing (and the layout from shifting) when a different node is hovered or clicked.
+- **Green checks:** `npm run typecheck` and `npm run lint` both exit 0 after the revert.
 **Learned:**
-- Pending Day 5 session.
+- A scroll animation that rescales a component changes its *perceived* size on every scroll state, which reads as “the diagram keeps shrinking” — not as polish. For a diagram whose job is to be legible, a permanent full-size render beats any scroll-linked scale/rotate effect, so the dependency-free static panel was the correct end state.
+- Wrapping a square, caption-bearing component inside a fixed-height, `overflow-hidden` card clips it symmetrically and makes caption length changes shift the whole layout. Component composition has to respect the intrinsic height of what it wraps, not force a preset one.
+- Honesty on discovery is the right trade: labeling the one interview as `[Internal / Dogfooding]` and stating “1 of 3” up front keeps the doc defensible instead of inflating three thin conversations into three claimed interviews.
 **Stuck on:**
-- None yet.
+- Nothing blocking the submission. Two incidental cleanups are noted but not yet actioned: `framer-motion` is now an **unused dependency** in `package.json` after the revert (it is imported nowhere in `src/`), and `USER_INTERVIEWS.md` and `CUSTOMER_CONVERSATIONS.md` now hold the same content under two filenames, which may read as duplication.
 **Tomorrow:**
-- Complete `RETRO.md` (all 5 questions, 150–400 words each), finalize `README.md`, run final automated compliance checks, and submit before 11:59 PM IST.
+- Run the final automated compliance checks, confirm the deployed URL reflects `main`, and submit the Google Form before the 11:59 PM IST deadline.
 
 ## Day 6
 2026-12-21
