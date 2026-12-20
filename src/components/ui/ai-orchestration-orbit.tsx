@@ -226,8 +226,8 @@ export function AiOrchestrationOrbit({
         })}
       </div>
 
-      {/* Active-node caption */}
-      <div className="mt-6 text-center" aria-live="polite">
+      {/* Active-node caption — reserved height so swapping nodes never shifts the layout */}
+      <div className="mt-6 min-h-[4.5rem] text-center" aria-live="polite">
         <p className="font-mono text-sm font-semibold tracking-wide" style={{ color: accent }}>
           {activeTitle}
         </p>
